@@ -46,9 +46,14 @@ const Engine = (() => {
   const BULK = [2, 0, 0, 0.3, 0.8, 1.2, 1.6, 2];
 
   function config(level, hard = 1) {
-    const lv = LEVELS[Math.max(1, Math.min(level, LEVELS.length)) - 1];
+    const lv = LEVELS[Math.max(1, Math.min(level, LEVELS.length)) - 1],
+      strays = lv.gentle
+        ? 0
+        : Math.max(1, Math.min(4, Math.round(lv.shuffle / 11)));
     return {
       ...lv,
+      shuffle: lv.shuffle - 2 * strays,
+      strays,
       arrivals: Math.max(1, Math.min(6, Math.round(lv.shuffle / 7))),
       depth: lv.shuffle < 8 ? 1 : 2,
       nights: NIGHTS,
@@ -239,6 +244,7 @@ const Engine = (() => {
       segEnd: Int8Array.from(segEnd),
       solution: Int16Array.from(solution),
       initial: null,
+      strays: [],
       proof: null,
       par: 0,
       proven: false,
@@ -1353,6 +1359,88 @@ const Engine = (() => {
     p.initial = st.rows;
     return back.reverse();
   }
+  function stray(p, cfg, rand) {
+    const st = { rows: p.initial.slice(), off: new Int8Array(p.S) },
+      o = occ(p, st),
+      back = [];
+    const home = (s) => p.rowType[st.rows[s]] === p.segType[s];
+    const free = (s, rows) =>
+      rows.filter((r) => fits(p, o, s, r, p.segStart[s]));
+    const gaps = (s) => free(s, p.rowsOf.get(p.segType[s]));
+    const solos = p.groups
+      .filter((g) => g.size === 1 && g.segs.length === 1)
+      .map((g) => g.segs[0]);
+    const all = Array.from({ length: p.R }, (_, r) => r);
+    const tries = 10 * cfg.strays;
+    for (let k = 0; k < tries && p.strays.length < cfg.strays; k++) {
+      const pool = solos.filter(home);
+      if (!pool.length) break;
+      const s =
+          pool[
+            pick(
+              rand,
+              pool.map((x) => p.segEnd[x] - p.segStart[x]),
+            )
+          ],
+        type = p.segType[s],
+        away = free(s, all).filter((r) => p.rowType[r] !== type);
+      if (!away.length) continue;
+      const moves = [],
+        lost = [p.segGroup[s]];
+      const go = (x, row) => {
+        moves.push({ seg: x, row: st.rows[x], off: 0 });
+        shift(p, st, o, x, row, 0);
+      };
+      go(s, away[Math.floor(rand() * away.length)]);
+      let left = gaps(s);
+      const fill = (x, far, list, weights) => {
+        const g = p.groups[p.segGroup[x]],
+          a = st.rows[x];
+        if (
+          x === s ||
+          !home(x) ||
+          g.segs.length !== g.size ||
+          p.segStart[x] >= p.segEnd[s] ||
+          p.segEnd[x] <= p.segStart[s]
+        )
+          return;
+        for (const r of left) {
+          if (
+            (g.size > 1 && p.rowRoom[r] !== p.rowRoom[a]) ||
+            !fits(p, o, x, r, p.segStart[x])
+          )
+            continue;
+          shift(p, st, o, x, r, 0);
+          const n = left.length - gaps(s).length;
+          shift(p, st, o, x, a, 0);
+          if (n > 0) {
+            list.push({ x, r, far });
+            weights.push(far ? n / 4 : n);
+          }
+        }
+      };
+      for (let step = 0; left.length && step < 4; step++) {
+        const list = [],
+          weights = [];
+        for (const x of p.segsOf.get(type)) fill(x, false, list, weights);
+        if (p.strays.length + lost.length < cfg.strays)
+          for (const x of solos)
+            if (p.segType[x] !== type) fill(x, true, list, weights);
+        if (!list.length) break;
+        const m = list[pick(rand, weights)];
+        if (m.far) lost.push(p.segGroup[m.x]);
+        go(m.x, m.r);
+        left = gaps(s);
+      }
+      const found = left.length && k < tries * 0.7 ? null : solve(p, st, 4000);
+      if (found && found.proven) {
+        p.strays.push(...lost);
+        back.push(...moves);
+      } else for (const m of moves.reverse()) shift(p, st, o, m.seg, m.row, 0);
+    }
+    p.initial = st.rows;
+    return back.reverse();
+  }
   function arrive(p, cfg, rand) {
     const D = p.D,
       st = { rows: (p.initial || p.solution).slice(), off: new Int8Array(p.S) },
@@ -1506,7 +1594,8 @@ const Engine = (() => {
         for (const s of p.segsOf.get(type)) {
           const u = p.groups[p.segGroup[s]],
             a = st.rows[s];
-          if (guest[u.id] || u.segs.length !== u.size) continue;
+          if (guest[u.id] || u.segs.length !== u.size || p.rowType[a] !== type)
+            continue;
           if (!mine.some((g) => p.segStart[s] < hi(g) && p.segEnd[s] > lo(g)))
             continue;
           for (const r of p.rowsOf.get(type)) {
@@ -1569,8 +1658,9 @@ const Engine = (() => {
     const need = lay.R >= 30 ? 6 : lay.R >= 14 ? 4 : 2;
     if (lay.bookings.filter((b) => b.size > 1).length < need) return null;
     const p = assemble(level, seed, cfg, lay, rand);
-    const mess = cfg.arrive === 1 ? [] : scramble(p, cfg, rand),
-      back = cfg.arrive ? arrive(p, cfg, rand) : mess;
+    const mess = cfg.arrive === 1 ? [] : scramble(p, cfg, rand);
+    if (cfg.strays && cfg.arrive !== 1) mess.unshift(...stray(p, cfg, rand));
+    const back = cfg.arrive ? arrive(p, cfg, rand) : mess;
     if (!back) return null;
     back.push(...(cfg.arrive ? mess : []));
     const st = begin(p);
@@ -1608,12 +1698,15 @@ const Engine = (() => {
     for (let attempt = 0; attempt < tries; attempt++) {
       const p = build(cfg, cfg.level || 0, seed, attempt, cfg.salt || 0);
       if (!p) continue;
-      const rank = (p.proven ? 1000 : 0) + 30 * (p.extra || 0) + p.par;
+      const short =
+        cfg.arrive === 1 ? 0 : Math.max(0, (cfg.strays || 0) - p.strays.length);
+      const rank =
+        (p.proven ? 1000 : 0) + 30 * (p.extra || 0) + p.par - 100 * short;
       if (rank > top) {
         top = rank;
         best = p;
       }
-      if (p.proven && p.par >= p.want) break;
+      if (p.proven && p.par >= p.want && !short) break;
     }
     return best;
   }
@@ -1622,11 +1715,16 @@ const Engine = (() => {
     if (arrive === 2) {
       cfg.shuffle = Math.ceil(cfg.shuffle * 0.6);
       cfg.arrivals = Math.ceil(cfg.arrivals / 2);
+      cfg.strays = Math.ceil(cfg.strays / 2);
     }
     if (arrive) {
       const deep = forge({ ...cfg, arrive }, seed, arrive === 2 ? 12 : 5);
       if (deep && deep.proven) return deep;
-      const flat = forge({ ...cfg, arrive, depth: 1 }, seed, 5);
+      const flat = forge(
+        { ...cfg, arrive, depth: 1, strays: Math.min(1, cfg.strays) },
+        seed,
+        arrive === 2 ? 8 : 5,
+      );
       if (flat && (flat.proven || !deep)) return flat;
       if (deep) return deep;
     }

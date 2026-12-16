@@ -14,7 +14,7 @@
   const coarse = matchMedia("(pointer: coarse)");
   const STORAGE_KEY = "bunkmates";
   const INTRO_KEY = "bunkmates-intro";
-  const VERSION = 22;
+  const VERSION = 23;
   const MAX = E.LEVELS.length;
   const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const MONTHS = [
@@ -451,6 +451,9 @@
     if (only) return;
     const found = info.solved || state.strict ? null : routeNow();
     $("togolabel").textContent = state.strict ? "Left" : "To go";
+    $("togobox").title = state.strict
+      ? "Moves you have left to make par"
+      : "Fewest moves left (≤ means maybe fewer)";
     $("togo").textContent = state.strict
       ? Math.max(0, p.par - state.moves)
       : info.solved

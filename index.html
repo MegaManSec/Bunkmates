@@ -25,33 +25,36 @@
       <header class="top">
         <h1>Bunkmates</h1>
         <dl class="hud">
-          <div>
+          <div title="Moves you have made">
             <dt>Moves</dt>
             <dd class="num" id="moves">0</dd>
           </div>
-          <div>
+          <div title="Fewest moves to solve this board">
             <dt>Par</dt>
             <dd class="num est" id="par">0</dd>
           </div>
-          <div>
+          <div id="togobox">
             <dt id="togolabel">To go</dt>
             <dd class="num est" id="togo">0</dd>
           </div>
-          <div class="key">
+          <div class="key" title="Groups not yet sorted into one room">
             <dt>Groups apart</dt>
             <dd>
               <span class="chip todo"><i></i></span
               ><span class="num" id="apart">0</span>
             </dd>
           </div>
-          <div class="key">
+          <div class="key" title="Guests who switch bed mid-stay">
             <dt>Bed changes</dt>
             <dd>
               <span class="chip todo"><i></i></span
               ><span class="num" id="changes">0</span>
             </dd>
           </div>
-          <div class="key">
+          <div
+            class="key"
+            title="Bookings on the wrong dates or in the wrong size of room"
+          >
             <dt>Parked</dt>
             <dd>
               <span class="chip away"><i></i></span
@@ -82,7 +85,7 @@
               type="button"
               class="kind"
               data-kind="0"
-              title="Fix split groups and bed changes"
+              title="Fix split groups, bed changes and wrong room sizes"
             >
               Tidy up
             </button>
@@ -90,7 +93,7 @@
               type="button"
               class="kind"
               data-kind="2"
-              title="New arrivals and split groups"
+              title="New arrivals, plus a chart to tidy"
             >
               Mixed
             </button>
@@ -252,7 +255,8 @@
         <p>
           New bookings starts with a tidy chart and new arrivals waiting,
           striped, off their dates or in the wrong size of room: fit them in.
-          Tidy up starts with groups split across rooms. Mixed has both.
+          Tidy up starts with groups split across rooms and a few guests in the
+          wrong size of room. Mixed has both.
         </p>
         <ul class="legend">
           <li>

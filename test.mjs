@@ -29,6 +29,36 @@ function sorted(p, st) {
   }
   return typed(p, st);
 }
+function strayed(p, st, want, tag) {
+  const out = new Set(p.strays),
+    waiting = new Set(p.arrivals || []);
+  check(
+    out.size === p.strays.length && out.size <= want,
+    `${tag}: wrong number of misplaced guests`,
+  );
+  check(
+    p.strays.every((g) => {
+      const { size, segs } = p.groups[g];
+      return (
+        size === 1 &&
+        segs.length === 1 &&
+        !waiting.has(g) &&
+        !st.off[segs[0]] &&
+        p.rowType[st.rows[segs[0]]] !== p.segType[segs[0]]
+      );
+    }),
+    `${tag}: a misplaced guest is not one person in the wrong size of room`,
+  );
+  for (let s = 0; s < p.S; s++) {
+    const g = p.segGroup[s];
+    if (out.has(g) || waiting.has(g)) continue;
+    if (st.off[s] || p.rowType[st.rows[s]] !== p.segType[s]) {
+      check(false, `${tag}: someone else is off their dates or room size`);
+      break;
+    }
+  }
+  return out;
+}
 function bruteForce(p, start, budget, maxLen) {
   const { R, D, S } = p,
     buf = new Uint16Array(R * D);
@@ -130,7 +160,7 @@ E.LEVELS.forEach((lv, i) => {
 });
 
 console.log(
-  "mode level rooms beds bookings pieces apart maxsize booked%  par(avg/min/max) proven parked%  live-proven%  gen ms(avg/max) live ms(avg/max)",
+  "mode level rooms beds bookings pieces apart strays maxsize booked%  par(avg/min/max) proven parked%  live-proven%  gen ms(avg/max) live ms(avg/max)",
 );
 for (const hard of [0, 1, 2])
   for (let level = 1; level <= E.LEVELS.length; level++) {
@@ -146,6 +176,7 @@ for (const hard of [0, 1, 2])
       parked = 0,
       proven = 0,
       apart = 0,
+      strays = 0,
       big = 0,
       live = 0,
       liveMax = 0,
@@ -168,7 +199,10 @@ for (const hard of [0, 1, 2])
         E.valid(p, plan) && E.status(p, plan).solved,
         `${tag}: the finished plan is not finished`,
       );
-      check(E.valid(p, st) && typed(p, st), `${tag}: start breaks the chart`);
+      check(E.valid(p, st), `${tag}: start breaks the chart`);
+      const lost = strayed(p, st, cfg.strays, tag);
+      check(lost.size === cfg.strays, `${tag}: too few misplaced guests`);
+      strays += lost.size;
       check(!E.status(p, st).solved, `${tag}: starts already sorted`);
       const end = E.replay(p, st, p.proof);
       check(
@@ -203,12 +237,12 @@ for (const hard of [0, 1, 2])
       if (p.types.length > 1) {
         let parked = null;
         for (let s = 0; s < p.S && !parked; s++)
-          for (let r = 0; r < p.R && !parked; r++)
+          for (let r = 0; r < p.R && !parked && !lost.has(p.segGroup[s]); r++)
             if (p.rowType[r] !== p.segType[s]) parked = E.place(p, st, s, r, 0);
         if (parked)
           check(
             E.valid(p, parked) &&
-              E.status(p, parked).astray === 1 &&
+              E.status(p, parked).astray === lost.size + 1 &&
               !E.status(p, parked).solved,
             `${tag}: parking in another size of room is not counted`,
           );
@@ -255,6 +289,7 @@ for (const hard of [0, 1, 2])
       (books / BOARDS).toFixed(0).padStart(8),
       (pieces / BOARDS).toFixed(0).padStart(6),
       (apart / BOARDS).toFixed(1).padStart(5),
+      (strays / BOARDS).toFixed(1).padStart(6),
       String(big).padStart(7),
       ((100 * booked) / BOARDS).toFixed(0).padStart(7),
       `${(parSum / BOARDS).toFixed(1)} / ${parMin} / ${parMax}`.padStart(17),
@@ -294,11 +329,17 @@ for (const kind of [1, 2])
         const st = E.begin(p),
           info = E.status(p, st),
           waiting = new Set(p.arrivals),
+          lost = strayed(
+            p,
+            st,
+            kind === 1 ? 0 : Math.ceil(E.config(level, hard).strays / 2),
+            tag,
+          ),
           count = p.arrivals.reduce((x, g) => x + p.groups[g].size, 0);
         check(E.valid(p, st), `${tag}: start breaks the chart`);
         check(!info.solved, `${tag}: starts already sorted`);
         check(
-          info.parked === count &&
+          info.parked === count + lost.size &&
             p.arrivals.every((g) =>
               p.groups[g].segs.every(
                 (x) => st.off[x] || p.rowType[st.rows[x]] !== p.segType[x],
@@ -307,7 +348,7 @@ for (const kind of [1, 2])
           `${tag}: an arrival is not waiting off the chart`,
         );
         const split = p.groups.filter(
-          (g) => !waiting.has(g.id) && !info.ok[g.id],
+          (g) => !waiting.has(g.id) && !lost.has(g.id) && !info.ok[g.id],
         ).length;
         check(
           kind === 1 ? !split : split > 0,
@@ -395,6 +436,7 @@ for (let i = 0; i < TINY * 2; i++) {
       salt: i % 3,
       arrive: i < TINY ? 0 : 1 + (i % 2),
       arrivals: 1,
+      strays: (i >> 1) % 3,
       depth: 1 + (i % 2),
     },
     1000 + i,
