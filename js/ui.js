@@ -12,7 +12,7 @@
     kinds = [...document.querySelectorAll(".kind")];
   const coarse = matchMedia("(pointer: coarse)");
   const STORAGE_KEY = "bunkmates";
-  const VERSION = 19;
+  const VERSION = 20;
   const MAX = E.LEVELS.length;
   const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const MONTHS = [
@@ -70,7 +70,9 @@
     drag = null,
     pending = null,
     hinted = null,
-    spotted = null;
+    spotted = null,
+    recent = null,
+    lane = null;
   let width = 0,
     zoom = PLAIN,
     known = null,
@@ -152,7 +154,7 @@
         ? restore.history.filter((h) => h && h.seg >= 0 && h.seg < p.S)
         : [];
     }
-    drag = pending = hinted = spotted = known = null;
+    drag = pending = hinted = spotted = known = recent = lane = null;
     chart.classList.add("still");
     chart.classList.remove("won", "lost");
     buildChart();
@@ -746,7 +748,7 @@
     });
     return best;
   }
-  function grab(b, id, cx, cy) {
+  function grab(b, id = null, cx = 0, cy = 0) {
     const seg = +b.dataset.seg,
       row = state.st.rows[seg],
       off = state.st.off[seg],
@@ -769,12 +771,118 @@
       armed: false,
       raf: 0,
     };
+    b.classList.add("dragging");
+    spot(seg);
+    if (id === null) return;
     try {
       b.setPointerCapture(id);
     } catch {}
-    b.classList.add("dragging");
-    spot(seg);
     drag.raf = requestAnimationFrame(creep);
+  }
+  function steer(toRow, toOff) {
+    const p = state.p,
+      s = drag.seg;
+    if (toRow !== drag.toRow || toOff !== drag.toOff) {
+      const stay = toRow === drag.row && toOff === drag.off;
+      drag.toRow = toRow;
+      drag.toOff = toOff;
+      drag.next = stay ? null : E.place(p, state.st, s, toRow, toOff);
+      drag.el.classList.toggle("blocked", !stay && !drag.next);
+      if (drag.next) showGhost(s, toRow, toOff);
+      else ghost.classList.remove("on");
+      paint(drag.next || state.st, p.groups[p.segGroup[s]].segs);
+    }
+    spot(s);
+  }
+  function carry(dr, dc, jump) {
+    const p = state.p,
+      s = drag.seg,
+      off = clamp(drag.toOff + dc, -p.segStart[s], p.D - p.segEnd[s]);
+    let row = clamp(drag.toRow + dr, 0, p.R - 1);
+    if (dr && jump) {
+      const next = p.rowRoom[drag.toRow] + dr;
+      let found = false;
+      row =
+        next >= 0 && next < p.rooms.length ? p.rooms[next].start : drag.toRow;
+      for (let i = next; !found && i >= 0 && i < p.rooms.length; i += dr)
+        for (let k = 0; !found && k < p.rooms[i].beds; k++)
+          if (E.place(p, state.st, s, p.rooms[i].start + k, off)) {
+            row = p.rooms[i].start + k;
+            found = true;
+          }
+    }
+    drag.dy = geo.rowY[row] - geo.rowY[drag.row];
+    drag.el.style.transform = `translate(${(off - drag.off) * geo.cw}px, ${drag.dy}px)`;
+    steer(row, off);
+    reveal(row, row, false, leftOf(p.segStart[s] + off));
+  }
+  function beside(s, dr, dc) {
+    const p = state.p,
+      st = state.st,
+      from = (x) => p.segStart[x] + st.off[x],
+      till = (x) => p.segEnd[x] + st.off[x];
+    let best = null;
+    if (dc) {
+      for (let x = 0; x < p.S; x++)
+        if (
+          st.rows[x] === st.rows[s] &&
+          (from(x) - from(s)) * dc > 0 &&
+          (best === null || (from(x) - from(best)) * dc < 0)
+        )
+          best = x;
+      return best;
+    }
+    const at = lane && lane.seg === s ? lane.at : (from(s) + till(s)) / 2;
+    let far = Infinity,
+      gap = Infinity;
+    for (let x = 0; x < p.S; x++) {
+      const rows = (st.rows[x] - st.rows[s]) * dr,
+        d = Math.max(from(x) - at, at - till(x), 0);
+      if (rows > 0 && (rows < far || (rows === far && d < gap))) {
+        far = rows;
+        gap = d;
+        best = x;
+      }
+    }
+    if (best !== null) lane = { seg: best, at };
+    return best;
+  }
+  function topLeft() {
+    const p = state.p,
+      st = state.st,
+      at = (x) => st.rows[x] * p.D + p.segStart[x] + st.off[x];
+    let best = 0;
+    for (let x = 1; x < p.S; x++) if (at(x) < at(best)) best = x;
+    return best;
+  }
+  function choose(s) {
+    const p = state.p;
+    bars[s].focus({ preventScroll: true });
+    reveal(
+      state.st.rows[s],
+      state.st.rows[s],
+      false,
+      leftOf(p.segStart[s] + state.st.off[s]),
+    );
+  }
+  function letGo() {
+    if (!drag) return;
+    const { el, id, seg } = drag;
+    drop({ type: "pointercancel", pointerId: id });
+    if (id === null) {
+      if (document.activeElement === el) spot(seg);
+      return;
+    }
+    try {
+      el.releasePointerCapture(id);
+    } catch {}
+  }
+  function setDown() {
+    const { seg, next, toRow, toOff, row, off } = drag;
+    if (toRow === row && toOff === off) return letGo();
+    if (!next) return say("Those nights are already taken in that bed.");
+    drop({ type: "pointerup", pointerId: null });
+    if (!state.won && !state.lost) spot(seg);
   }
   function track() {
     const p = state.p,
@@ -796,19 +904,7 @@
       rowY[rowY.length - 1] - rowY[drag.row],
     );
     drag.el.style.transform = `translate(${k * cw}px, ${drag.dy}px)`;
-    const toRow = rowAt(rowY[drag.row] + drag.dy + rh / 2),
-      toOff = drag.off + k;
-    if (toRow !== drag.toRow || toOff !== drag.toOff) {
-      const stay = toRow === drag.row && toOff === drag.off;
-      drag.toRow = toRow;
-      drag.toOff = toOff;
-      drag.next = stay ? null : E.place(p, state.st, s, toRow, toOff);
-      drag.el.classList.toggle("blocked", !stay && !drag.next);
-      if (drag.next) showGhost(s, toRow, toOff);
-      else ghost.classList.remove("on");
-      paint(drag.next || state.st, p.groups[p.segGroup[s]].segs);
-    }
-    spot(s);
+    steer(rowAt(rowY[drag.row] + drag.dy + rh / 2), drag.off + k);
   }
   function creep() {
     if (!drag) return;
@@ -922,7 +1018,7 @@
   board.addEventListener(
     "scroll",
     () => {
-      if (drag) track();
+      if (drag && drag.id !== null) track();
     },
     { passive: true },
   );
@@ -946,53 +1042,46 @@
   });
   chart.addEventListener("focusin", (e) => {
     const b = e.target.closest(".bar");
+    if (b) recent = +b.dataset.seg;
     if (b && !drag && b.matches(":focus-visible")) spot(+b.dataset.seg);
   });
   chart.addEventListener("focusout", () => {
+    if (drag && drag.id === null) letGo();
     if (!drag) unspot();
   });
   chart.addEventListener("keydown", (e) => {
-    const b = e.target.closest(".bar"),
-      p = state.p,
-      st = state.st;
+    const b = e.target.closest(".bar");
     const dr = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0,
-      dc = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
-    if (!b || (!dr && !dc) || state.won || state.lost || drag) return;
+      dc = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0,
+      act = e.key === "Enter" || e.key === " ";
+    if (!b || (!dr && !dc && !act) || e.metaKey || e.ctrlKey || e.altKey)
+      return;
     e.preventDefault();
-    const s = +b.dataset.seg;
-    let next = dc ? E.place(p, st, s, st.rows[s], st.off[s] + dc) : null;
-    if (dr && e.shiftKey) {
-      for (
-        let i = p.rowRoom[st.rows[s]] + dr;
-        !next && i >= 0 && i < p.rooms.length;
-        i += dr
-      ) {
-        for (let k = 0; !next && k < p.rooms[i].beds; k++)
-          next = E.place(p, st, s, p.rooms[i].start + k, st.off[s]);
-      }
-    } else
-      for (let r = st.rows[s] + dr; dr && !next && r >= 0 && r < p.R; r += dr)
-        next = E.place(p, st, s, r, st.off[s]);
-    if (!next) return say("Nothing free in that direction.");
-    commit(next, s);
-    reveal(
-      next.rows[s],
-      next.rows[s],
-      false,
-      leftOf(p.segStart[s] + next.off[s]),
-    );
-    if (!state.won) spot(s);
+    if (drag) {
+      if (drag.id !== null || drag.el !== b) return;
+      if (act) setDown();
+      else carry(dr, dc, e.shiftKey);
+    } else if (act) {
+      if (!state.won && !state.lost && !pending) grab(b);
+    } else {
+      if (dc) lane = null;
+      const to = beside(+b.dataset.seg, dr, dc);
+      if (to !== null) choose(to);
+    }
   });
   document.addEventListener("keydown", (e) => {
     if (wonBox.open || e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key.toLowerCase();
     if (k === "escape" && drag) {
       e.preventDefault();
-      const { el, id } = drag;
-      drop({ type: "pointercancel", pointerId: id });
-      try {
-        el.releasePointerCapture(id);
-      } catch {}
+      letGo();
+    } else if (
+      k.startsWith("arrow") &&
+      document.activeElement === document.body
+    ) {
+      if (drag || !bars.length) return;
+      e.preventDefault();
+      choose(recent !== null && recent < bars.length ? recent : topLeft());
     } else if (k === "z" || k === "u") undo();
     else if (k === "h") showHint();
     else if (k === "+" || k === "=") setZoom(zoom + 1);
