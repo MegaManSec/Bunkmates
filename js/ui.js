@@ -7,11 +7,13 @@
     sheet = $("sheet"),
     dates = $("dates"),
     msg = $("msg"),
-    wonBox = $("won");
+    wonBox = $("won"),
+    intro = $("intro");
   const modes = [...document.querySelectorAll(".mode")],
     kinds = [...document.querySelectorAll(".kind")];
   const coarse = matchMedia("(pointer: coarse)");
   const STORAGE_KEY = "bunkmates";
+  const INTRO_KEY = "bunkmates-intro";
   const VERSION = 22;
   const MAX = E.LEVELS.length;
   const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -1068,7 +1070,7 @@
     }
   });
   document.addEventListener("keydown", (e) => {
-    if (wonBox.open || e.metaKey || e.ctrlKey || e.altKey) return;
+    if (wonBox.open || intro.open || e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key.toLowerCase();
     if (k === "escape" && drag) {
       e.preventDefault();
@@ -1196,5 +1198,33 @@
       keep ? saved : null,
     );
   }
+  function welcome() {
+    try {
+      if (localStorage.getItem(INTRO_KEY)) return;
+    } catch {}
+    intro.showModal();
+  }
+  intro.addEventListener("close", () => {
+    try {
+      localStorage.setItem(INTRO_KEY, "1");
+    } catch {}
+  });
+  intro.addEventListener("click", (e) => {
+    const b = intro.getBoundingClientRect();
+    if (
+      e.target === intro &&
+      (e.clientX < b.left ||
+        e.clientX > b.right ||
+        e.clientY < b.top ||
+        e.clientY > b.bottom)
+    )
+      intro.close();
+  });
+  $("intro-play").addEventListener("click", () => intro.close());
+  $("intro-help").addEventListener("click", () => {
+    intro.close();
+    $("help").showPopover();
+  });
   start();
+  welcome();
 })();

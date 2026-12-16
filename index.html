@@ -238,12 +238,12 @@
       <div class="panel" id="help" popover>
         <h2>How to play</h2>
         <p>
-          Drag a booking to any bed that is free on its nights. Nothing else
-          moves.
+          Turn every booking green: every group in one room, and nobody changing
+          bed mid-stay. Bookings with the same name are one group.
         </p>
         <p>
-          Sort the board: every group in one room, and nobody changing bed
-          mid-stay. Bookings with the same name are one group.
+          Drag a booking to any bed that is free on its nights. Nothing else
+          moves.
         </p>
         <p>
           To make space, park a booking on other dates or in another size of
@@ -287,6 +287,32 @@
           Close
         </button>
       </div>
+
+      <dialog class="panel result" id="intro" aria-labelledby="intro-title">
+        <h2 id="intro-title">Turn every booking green</h2>
+        <p>
+          Drag bookings to free beds until each group (same name) shares a room
+          and nobody changes bed mid-stay.
+        </p>
+        <ul class="legend">
+          <li>
+            <span class="chip"><i></i></span>Sorted
+          </li>
+          <li>
+            <span class="chip todo"><i></i></span>Still to fix
+          </li>
+          <li>
+            <span class="chip away"><i></i></span>Parked: wrong dates or room
+            size
+          </li>
+        </ul>
+        <div class="actions">
+          <button type="button" class="btn primary" id="intro-play">
+            Play
+          </button>
+          <button type="button" class="btn" id="intro-help">How to play</button>
+        </div>
+      </dialog>
 
       <dialog class="panel result" id="won" aria-labelledby="won-title">
         <p class="label" id="won-level"></p>
