@@ -41,6 +41,8 @@ const Engine = (() => {
   const SIZE_W = [5, 4, 3, 2.5, 1.5, 1, 0.6, 0.4];
   const LEN_W = [2, 4, 4, 3, 2, 1];
   const FLOAT = 99;
+  const NONE = [];
+  const stash = new WeakMap();
   const BULK = [2, 0, 0, 0.3, 0.8, 1.2, 1.6, 2];
 
   function config(level, hard = 1) {
@@ -285,6 +287,8 @@ const Engine = (() => {
     }
     return true;
   }
+  const span = (p, s, o) =>
+    ((1 << (p.segEnd[s] - p.segStart[s])) - 1) << (p.segStart[s] + o);
   function fits(p, o, s, row, from) {
     const len = p.segEnd[s] - p.segStart[s];
     if (row < 0 || row >= p.R || from < 0 || from + len > p.D) return false;
@@ -369,8 +373,33 @@ const Engine = (() => {
     };
   }
   function defects(p, st) {
-    const info = status(p, st);
-    return info.multi - info.together + info.changes + info.away + info.astray;
+    const rows = st.rows,
+      off = st.off;
+    let n = 0;
+    for (let s = 0; s < p.S; s++) {
+      if (off[s]) n++;
+      if (p.rowType[rows[s]] !== p.segType[s]) n++;
+    }
+    for (const g of p.groups) {
+      const segs = g.segs;
+      if (g.size > 1) {
+        const room = p.rowRoom[rows[segs[0]]];
+        for (let i = 0; i < segs.length; i++) {
+          const s = segs[i];
+          if (
+            off[s] ||
+            p.rowType[rows[s]] !== p.segType[s] ||
+            p.rowRoom[rows[s]] !== room
+          ) {
+            n++;
+            break;
+          }
+        }
+      } else
+        for (let i = 1; i < segs.length; i++)
+          if (rows[segs[i]] !== rows[segs[i - 1]]) n++;
+    }
+    return n;
   }
   function needOf(p, g, rows, off, cnt) {
     const segs = g.segs,
@@ -536,27 +565,31 @@ const Engine = (() => {
     }
     return goal;
   }
-  function parking(p, st, o, need, s) {
+  function parking(p, st, o, busy, need, s) {
     const D = p.D,
       len = p.segEnd[s] - p.segStart[s],
       home = p.segStart[s],
-      type = p.segType[s];
+      type = p.segType[s],
+      row = st.rows[s];
     let best = null,
-      cost = Infinity;
+      cost = Infinity,
+      own = 0;
+    for (let t = home + st.off[s]; t < p.segEnd[s] + st.off[s]; t++)
+      if (o[row * D + t] === s) own |= 1 << t;
     for (let r = 0; r < p.R; r++) {
       const far = p.rowType[r] !== type ? 1.5 : 0;
-      for (let from = 0; from + len <= D; from++) {
-        let free = true;
-        for (let t = from; free && t < from + len; t++) {
-          const x = o[r * D + t];
-          if ((x >= 0 && x !== s) || need[r * D + t]) free = false;
-        }
-        if (!free) continue;
-        const c =
-          Math.abs(from - home) * 3 +
-          (from === home ? 0 : 2) +
-          far +
-          Math.abs(r - st.rows[s]) * 0.001;
+      let x =
+        ~((r === row ? busy[r] & ~own : busy[r]) | need[r]) & (-1 >>> (32 - D));
+      for (let i = 1; i < len; i++) x &= x >>> 1;
+      while (x) {
+        const low = x & -x,
+          from = 31 - Math.clz32(low),
+          c =
+            Math.abs(from - home) * 3 +
+            (from === home ? 0 : 2) +
+            far +
+            Math.abs(r - row) * 0.001;
+        x ^= low;
         if (c < cost) {
           cost = c;
           best = { row: r, off: from - home, cost: c };
@@ -565,14 +598,17 @@ const Engine = (() => {
     }
     return best;
   }
-  function plan(p, st0, goal, limit, type) {
-    const st = copy(st0),
-      o = occ(p, st),
-      D = p.D,
+  function route(p, st, o, goal, limit, type) {
+    const D = p.D,
       path = [],
-      list = type ? p.segsOf.get(type) : p.order;
+      list = type ? p.segsOf.get(type) : p.order,
+      busy = new Int32Array(p.R),
+      need = new Int32Array(p.R);
+    for (let s = 0; s < p.S; s++) busy[st.rows[s]] |= span(p, s, st.off[s]);
     const done = (s) => !st.off[s] && st.rows[s] === goal[s];
     const go = (s, row, off) => {
+      busy[st.rows[s]] &= ~span(p, s, st.off[s]);
+      busy[row] |= span(p, s, off);
       shift(p, st, o, s, row, off);
       path.push({ seg: s, row, off });
     };
@@ -588,20 +624,19 @@ const Engine = (() => {
       }
       if (!left) return path;
       if (moved) continue;
-      const need = new Uint8Array(p.R * D),
-        blocks = new Map();
+      const blocks = new Map();
+      need.fill(0);
       for (const s of list) {
         if (done(s)) continue;
+        need[goal[s]] |= span(p, s, 0);
         for (let t = p.segStart[s]; t < p.segEnd[s]; t++) {
-          const i = goal[s] * D + t,
-            x = o[i];
-          need[i] = 1;
+          const x = o[goal[s] * D + t];
           if (x >= 0 && x !== s) blocks.set(x, (blocks.get(x) || 0) + 1);
         }
       }
       let best = null;
       for (const [x, n] of blocks) {
-        const slot = parking(p, st, o, need, x);
+        const slot = parking(p, st, o, busy, need, x);
         if (slot && (!best || n * 100 - slot.cost > best.score))
           best = { x, slot, score: n * 100 - slot.cost };
       }
@@ -609,6 +644,10 @@ const Engine = (() => {
       go(best.x, best.slot.row, best.slot.off);
     }
     return null;
+  }
+  function plan(p, st0, goal, limit, type) {
+    const st = copy(st0);
+    return route(p, st, occ(p, st), goal, limit, type);
   }
   function clusters(p, st, type) {
     const cnt = new Int8Array(p.rooms.length),
@@ -674,13 +713,23 @@ const Engine = (() => {
       segs = c.segs,
       groups = c.groups,
       rowsT = p.rowsOf.get(type),
-      roomsT = p.roomsOf.get(type);
+      roomsT = p.roomsOf.get(type),
+      N = segs.length,
+      W = (rowsT.length + 31) >> 5;
     const rows = st0.rows.slice(),
       off = st0.off.slice(),
-      mask = new Int32Array(R);
-    const cnt = new Int8Array(p.rooms.length),
+      mask = new Int32Array(R),
+      cols = new Int32Array(p.D * W),
+      at = new Int16Array(R),
+      live = new Int32Array(W),
+      cnt = new Int8Array(p.rooms.length),
       need = new Int8Array(p.groups.length),
-      path = [],
+      home = new Int32Array(N),
+      z1 = new Int32Array(N),
+      z2 = new Int32Array(N),
+      stop = new Int16Array(N),
+      ps = new Int16Array(limit + 1),
+      pr = new Int16Array(limit + 1),
       tt = new Map(),
       own = [];
     const bits = (s, o) =>
@@ -696,39 +745,59 @@ const Engine = (() => {
       x = Math.imul(x ^ (x >>> 12), 0x297a2d39);
       return x ^ (x >>> 15);
     };
+    const fill = (s, r, o) => {
+      const bit = 1 << (at[r] & 31);
+      mask[r] |= bits(s, o);
+      for (
+        let i = (p.segStart[s] + o) * W + (at[r] >> 5),
+          e = (p.segEnd[s] + o) * W;
+        i < e;
+        i += W
+      )
+        cols[i] |= bit;
+    };
+    const wipe = (s, r, o) => {
+      const bit = ~(1 << (at[r] & 31));
+      mask[r] &= ~bits(s, o);
+      for (
+        let i = (p.segStart[s] + o) * W + (at[r] >> 5),
+          e = (p.segEnd[s] + o) * W;
+        i < e;
+        i += W
+      )
+        cols[i] &= bit;
+    };
     let h = 0,
       k1 = 0,
       k2 = 0,
       nodes = 0,
+      won = 0,
       cut = false;
+    for (let j = 0; j < rowsT.length; j++) {
+      at[rowsT[j]] = j;
+      live[j >> 5] |= 1 << (j & 31);
+    }
     if (walls) {
       const mine = new Uint8Array(p.S);
       for (const s of segs) mine[s] = 1;
       for (let s = 0; s < p.S; s++)
-        if (!mine[s] && p.rowType[rows[s]] === type)
-          mask[rows[s]] |= bits(s, off[s]);
+        if (!mine[s] && p.rowType[rows[s]] === type) fill(s, rows[s], off[s]);
     }
-    for (const s of segs) {
+    for (let q = N - 1; q >= 0; q--) {
+      const s = segs[q];
       if (p.rowType[rows[s]] !== type) {
         rows[s] = rowsT[0];
         off[s] = FLOAT;
-      } else mask[rows[s]] |= bits(s, off[s]);
-      k1 ^= zob(s, rows[s], off[s], 1);
-      k2 ^= zob(s, rows[s], off[s], 77777);
+      } else fill(s, rows[s], off[s]);
+      k1 ^= z1[q] = zob(s, rows[s], off[s], 1);
+      k2 ^= z2[q] = zob(s, rows[s], off[s], 77777);
+      home[q] = bits(s, 0);
+      stop[q] =
+        q + 1 < N && p.segGroup[segs[q + 1]] === p.segGroup[s]
+          ? stop[q + 1]
+          : q + 1;
     }
     for (const g of groups) h += need[g.id] = needOf(p, g, rows, off, cnt);
-    const put = (s, r, o) => {
-      const gi = p.segGroup[s];
-      if (off[s] !== FLOAT) mask[rows[s]] &= ~bits(s, off[s]);
-      k1 ^= zob(s, rows[s], off[s], 1) ^ zob(s, r, o, 1);
-      k2 ^= zob(s, rows[s], off[s], 77777) ^ zob(s, r, o, 77777);
-      rows[s] = r;
-      off[s] = o;
-      if (o !== FLOAT) mask[r] |= bits(s, o);
-      const n = needOf(p, p.groups[gi], rows, off, cnt);
-      h += n - need[gi];
-      need[gi] = n;
-    };
     const rectsOf = (g, skip, out) => {
       const list = g.segs;
       if (g.size > 1) {
@@ -738,7 +807,7 @@ const Engine = (() => {
           const n = ++cnt[p.rowRoom[rows[s]]];
           if (n > best) best = n;
         }
-        const cols = bits(list[0], 0);
+        const span = bits(list[0], 0);
         for (const i of roomsT) {
           if (cnt[i] !== best) continue;
           let mover = false;
@@ -751,7 +820,7 @@ const Engine = (() => {
             out.push(
               p.rooms[i].start,
               p.rooms[i].start + p.rooms[i].beds - 1,
-              cols,
+              span,
               g.id,
             );
         }
@@ -786,7 +855,10 @@ const Engine = (() => {
       return false;
     };
     const dfs = (left) => {
-      if (!h) return true;
+      if (!h) {
+        won = left;
+        return true;
+      }
       if (h > left) return false;
       if (++nodes > budget) {
         cut = true;
@@ -796,59 +868,108 @@ const Engine = (() => {
       if (tt.get(key) >= left) return false;
       tt.set(key, left);
       const slack = left - h,
-        others = [];
+        h0 = h,
+        c1 = k1,
+        c2 = k2,
+        others = slack ? [] : NONE;
       if (slack) for (const g of groups) if (need[g.id]) rectsOf(g, -1, others);
-      for (let q = 0; q < segs.length; q++) {
+      for (let q = 0; q < N; q++) {
         const s = segs[q],
           gi = p.segGroup[s],
-          g = p.groups[gi],
           n0 = need[gi];
-        if (!n0 && !slack) continue;
-        const r0 = rows[s],
+        if (!n0 && !slack) {
+          q = stop[q] - 1;
+          continue;
+        }
+        const g = p.groups[gi],
+          r0 = rows[s],
           o0 = off[s],
           afloat = o0 === FLOAT,
           b0 = afloat ? 0 : bits(s, o0),
-          home = bits(s, 0),
-          h0 = h;
-        const solo = g.segs.length === 1,
-          multi = g.size > 1;
+          solo = g.segs.length === 1,
+          multi = g.size > 1,
+          y1 = z1[q],
+          y2 = z2[q];
         let rel = -1;
         if (!n0 && slack === 1) {
           if (!solo && !multi) continue;
           rel = hits(others, r0, b0, gi) ? 1 : 0;
           if (!rel) continue;
         }
-        for (let j = 0; j < rowsT.length; j++) {
-          const r = rowsT[j];
-          if (r === r0 && !afloat) {
-            if (!o0 || mask[r] & ~b0 & home) continue;
-          } else if (mask[r] & home) continue;
-          if (!n0 && slack === 1 && multi && p.rowRoom[r] !== p.rowRoom[r0])
-            continue;
-          put(s, r, 0);
-          let ok = h <= left - 1;
-          if (
-            ok &&
-            h >= h0 &&
-            h === left - 1 &&
-            !o0 &&
-            (solo || (multi && p.rowRoom[r] === p.rowRoom[r0]))
-          ) {
-            if (rel < 0) rel = hits(others, r0, b0, gi) ? 1 : 0;
-            ok = rel === 1;
-            if (!ok && multi && need[gi]) {
-              own.length = 0;
-              rectsOf(g, s, own);
-              ok = hits(own, r0, b0, -1);
+        let zone = -1,
+          ok = false,
+          n = 0;
+        for (let w = 0; w < W; w++) {
+          let x = 0;
+          for (
+            let i = p.segStart[s] * W + w, e = p.segEnd[s] * W;
+            i < e;
+            i += W
+          )
+            x |= cols[i];
+          x = ~x & live[w];
+          if (!afloat && at[r0] >> 5 === w) {
+            const bit = 1 << (at[r0] & 31);
+            x = o0 && !(mask[r0] & ~b0 & home[q]) ? x | bit : x & ~bit;
+          }
+          while (x) {
+            const low = x & -x,
+              r = rowsT[(w << 5) + 31 - Math.clz32(low)],
+              room = p.rowRoom[r],
+              z = multi ? room : solo ? 0 : r;
+            x ^= low;
+            if (z !== zone) {
+              zone = z;
+              ok = n0 || slack !== 1 || !multi || room === p.rowRoom[r0];
+              if (ok) {
+                rows[s] = r;
+                off[s] = 0;
+                n = needOf(p, g, rows, off, cnt);
+                const to = h0 + n - n0;
+                ok = to <= left - 1;
+                if (
+                  ok &&
+                  to >= h0 &&
+                  to === left - 1 &&
+                  !o0 &&
+                  (solo || (multi && room === p.rowRoom[r0]))
+                ) {
+                  if (rel < 0) rel = hits(others, r0, b0, gi) ? 1 : 0;
+                  ok = rel === 1;
+                  if (!ok && multi && n) {
+                    own.length = 0;
+                    rectsOf(g, s, own);
+                    ok = hits(own, r0, b0, -1);
+                  }
+                }
+                rows[s] = r0;
+                off[s] = o0;
+              }
             }
-          }
-          if (ok) {
-            path.push({ seg: s, row: r, off: 0 });
+            if (!ok) continue;
+            if (!afloat) wipe(s, r0, o0);
+            fill(s, r, 0);
+            rows[s] = r;
+            off[s] = 0;
+            k1 = c1 ^ y1 ^ (z1[q] = zob(s, r, 0, 1));
+            k2 = c2 ^ y2 ^ (z2[q] = zob(s, r, 0, 77777));
+            need[gi] = n;
+            h = h0 + n - n0;
+            ps[left] = s;
+            pr[left] = r;
             if (dfs(left - 1)) return true;
-            path.pop();
+            wipe(s, r, 0);
+            if (!afloat) fill(s, r0, o0);
+            rows[s] = r0;
+            off[s] = o0;
+            k1 = c1;
+            k2 = c2;
+            z1[q] = y1;
+            z2[q] = y2;
+            need[gi] = n0;
+            h = h0;
+            if (cut) return false;
           }
-          put(s, r0, o0);
-          if (cut) return false;
         }
         if (afloat) continue;
         let d = 0;
@@ -861,30 +982,77 @@ const Engine = (() => {
         if (after < 0) continue;
         if (!after) {
           if (rel < 0) rel = hits(others, r0, b0, gi) ? 1 : 0;
-          let ok = rel === 1;
-          if (!ok && !solo) {
+          let fine = rel === 1;
+          if (!fine && !solo) {
             off[s] = FLOAT;
             own.length = 0;
             rectsOf(g, s, own);
             off[s] = o0;
-            ok = hits(own, r0, b0, -1);
+            fine = hits(own, r0, b0, -1);
           }
-          if (!ok) continue;
+          if (!fine) continue;
         }
-        put(s, r0, FLOAT);
-        path.push({ seg: s, float: true });
+        wipe(s, r0, o0);
+        off[s] = FLOAT;
+        k1 = c1 ^ y1 ^ (z1[q] = zob(s, r0, FLOAT, 1));
+        k2 = c2 ^ y2 ^ (z2[q] = zob(s, r0, FLOAT, 77777));
+        need[gi] = n0 + d;
+        h = h0 + d;
+        ps[left] = s;
+        pr[left] = -1;
         if (dfs(left - 1)) return true;
-        path.pop();
-        put(s, r0, o0);
+        fill(s, r0, o0);
+        off[s] = o0;
+        k1 = c1;
+        k2 = c2;
+        z1[q] = y1;
+        z2[q] = y2;
+        need[gi] = n0;
+        h = h0;
         if (cut) return false;
       }
       return false;
     };
     for (let bound = Math.max(from, h); bound <= limit; bound++) {
-      if (dfs(bound)) return { path: path.slice() };
-      if (cut) return null;
+      if (dfs(bound)) {
+        const path = [];
+        for (let i = bound; i > won; i--)
+          path.push(
+            pr[i] < 0
+              ? { seg: ps[i], float: true }
+              : { seg: ps[i], row: pr[i], off: 0 },
+          );
+        return { path, nodes, cut };
+      }
+      if (cut) break;
     }
-    return { path: null };
+    return { path: null, nodes, cut };
+  }
+  function recall(p, st, type, c, budget) {
+    let memo = stash.get(p);
+    if (!memo) stash.set(p, (memo = new Map()));
+    const key =
+      type +
+      "/" +
+      c.need +
+      "/" +
+      c.groups.map((g) => g.id).join() +
+      "/" +
+      c.segs.join() +
+      "/" +
+      c.segs
+        .map((s) =>
+          p.rowType[st.rows[s]] !== type
+            ? -1
+            : st.rows[s] * 64 + st.off[s] + 32,
+        )
+        .join();
+    let e = memo.get(key);
+    if (!e || (e.cut && !(e.nodes > budget))) {
+      e = hunt(p, st, type, c, c.need, c.need + 4, budget, false);
+      memo.set(key, e);
+    }
+    return e.nodes > budget ? null : e.path;
   }
   function ground(p, st0, moves) {
     const st = copy(st0),
@@ -947,23 +1115,23 @@ const Engine = (() => {
     let proven = true,
       floor = 0;
     for (const c of clusters(p, st, type)) {
-      const open = hunt(p, cur, type, c, c.need, c.need + 4, budget, false);
+      const open = recall(p, cur, type, c, budget);
       let real = null;
-      floor += open && open.path ? open.path.length : c.need;
-      if (open && open.path) {
-        real = ground(p, cur, open.path);
+      floor += open ? open.length : c.need;
+      if (open) {
+        real = ground(p, cur, open);
         if (!real) {
           const shut = hunt(
             p,
             cur,
             type,
             c,
-            open.path.length,
-            open.path.length,
+            open.length,
+            open.length,
             budget,
             true,
           );
-          if (shut && shut.path) real = ground(p, cur, shut.path);
+          if (shut.path) real = ground(p, cur, shut.path);
         }
       }
       if (!real) {
@@ -1100,8 +1268,7 @@ const Engine = (() => {
         const b = rowsT[Math.floor(rand() * rowsT.length)];
         if (b === a || (!anyRoom && p.rowRoom[b] === p.rowRoom[a])) continue;
         const c = closure(p, o, a, b, p.segStart[s], p.segEnd[s]),
-          goal = st.rows.slice(),
-          o2 = o.slice();
+          goal = st.rows.slice();
         let n = 0;
         for (let t = c >> 5; t < (c & 31); t++) {
           const x = o[a * D + t],
@@ -1114,8 +1281,6 @@ const Engine = (() => {
             goal[y] = a;
             n++;
           }
-          o2[a * D + t] = y;
-          o2[b * D + t] = x;
         }
         if (
           n > 5 ||
@@ -1123,13 +1288,13 @@ const Engine = (() => {
           defects(p, { rows: goal, off: st.off }) <= d0
         )
           continue;
-        const steps = plan(p, st, goal, 5, type);
+        const next = copy(st),
+          steps = route(p, next, o.slice(), goal, 5, type);
         if (
           !steps ||
           used.get(type) + steps.length > Math.max(quota.get(type), 1) + 2
         )
           continue;
-        const next = replay(p, st, steps);
         if (!clusters(p, next, type).every((k) => k.need <= 2 && k.count <= 2))
           continue;
         const room = p.rooms[p.rowRoom[a]];
@@ -1137,7 +1302,7 @@ const Engine = (() => {
         for (let r = room.start; shut && r < room.start + room.beds; r++) {
           let free = true;
           for (let t = p.segStart[s]; free && t < p.segEnd[s]; t++)
-            if (o2[r * D + t] >= 0) free = false;
+            if (o[(r === a ? b : r === b ? a : r) * D + t] >= 0) free = false;
           if (free) shut = false;
         }
         list.push({ steps, next, type });
