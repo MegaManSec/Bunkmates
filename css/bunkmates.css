@@ -5,6 +5,7 @@
   --ink-soft: #7a705e;
   --line: rgba(39, 35, 29, 0.17);
   --rule: rgba(39, 35, 29, 0.42);
+  --cell: rgba(39, 35, 29, 0.28);
   --good: oklch(0.79 0.05 135);
   --good-ink: oklch(0.31 0.045 135);
   --bad: oklch(0.55 0.15 40);
@@ -215,7 +216,7 @@ button {
   position: sticky;
   top: 0;
   z-index: 9;
-  height: 42px;
+  height: 44px;
   background: var(--paper);
   box-shadow:
     0 2px 0 var(--rule),
@@ -227,6 +228,7 @@ button {
   z-index: 2;
   height: 100%;
   background: var(--paper);
+  box-shadow: inset -1px 0 0 var(--cell);
 }
 .chart {
   position: relative;
@@ -274,7 +276,7 @@ button {
 .line.edge {
   height: 2px;
   z-index: 5;
-  background: var(--rule);
+  background: rgba(39, 35, 29, 0.65);
 }
 .rail {
   top: 2px;
@@ -283,7 +285,10 @@ button {
   background: rgba(39, 35, 29, 0.24);
 }
 .day {
-  top: 12px;
+  top: 14px;
+  bottom: 0;
+  padding-top: 2px;
+  border-left: 1px solid var(--cell);
   text-align: center;
   color: var(--ink-soft);
   font: 500 10px/1.2 var(--body);
@@ -305,8 +310,18 @@ button {
   font-size: 12px;
 }
 .month {
-  top: 1px;
+  top: 0;
+  height: 14px;
+  padding: 0 4px;
+  overflow: hidden;
+  border-left: 1px solid var(--cell);
+  border-bottom: 1px solid var(--cell);
+  line-height: 13px;
   white-space: nowrap;
+}
+.day.end,
+.month.end {
+  border-right: 1px solid var(--cell);
 }
 .cap {
   bottom: 0;

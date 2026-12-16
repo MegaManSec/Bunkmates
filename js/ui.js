@@ -28,7 +28,7 @@
     "Nov",
     "Dec",
   ];
-  const HEAD = 42;
+  const HEAD = 44;
 
   const state = {
     p: null,
@@ -203,6 +203,8 @@
         months.push({ el: m, c });
       }
     }
+    days[p.D].classList.add("end");
+    months[months.length - 1].el.classList.add("end");
     cap = mk("cap", dates);
     p.rooms.forEach((room, i) => {
       const el = mk(room.beds > 1 ? "room" : "room flat", gutter);
@@ -295,7 +297,10 @@
     });
     for (const col of cols)
       col.el.style.cssText = `left:${labelW + col.c * cw}px;width:${cw}px;top:2px;height:${tall}px`;
-    for (const m of months) m.el.style.left = labelW + m.c * cw + 3 + "px";
+    months.forEach((m, i) => {
+      const next = i + 1 < months.length ? months[i + 1].c : n;
+      m.el.style.cssText = `left:${labelW + m.c * cw}px;width:${(next - m.c) * cw}px`;
+    });
     for (let c = 0; c < n; c++) {
       days[c].style.cssText = `left:${labelW + c * cw}px;width:${cw}px`;
       days[c].firstChild.textContent =
