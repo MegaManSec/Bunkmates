@@ -27,53 +27,107 @@
         <dl class="hud">
           <div>
             <dt>Moves</dt>
-            <dd id="moves">0</dd>
+            <dd class="num" id="moves">0</dd>
           </div>
           <div>
-            <dt id="parlabel">Par</dt>
-            <dd id="par">0</dd>
+            <dt>Par</dt>
+            <dd class="num est" id="par">0</dd>
           </div>
           <div>
             <dt id="togolabel">To go</dt>
-            <dd id="togo">0</dd>
+            <dd class="num est" id="togo">0</dd>
           </div>
           <div class="key">
             <dt>Groups apart</dt>
             <dd>
-              <span class="chip todo"><i></i></span><span id="apart">0</span>
+              <span class="chip todo"><i></i></span
+              ><span class="num" id="apart">0</span>
             </dd>
           </div>
           <div class="key">
             <dt>Bed changes</dt>
             <dd>
-              <span class="chip todo"><i></i></span><span id="changes">0</span>
+              <span class="chip todo"><i></i></span
+              ><span class="num" id="changes">0</span>
             </dd>
           </div>
           <div class="key">
             <dt>Parked</dt>
             <dd>
-              <span class="chip away"><i></i></span><span id="parked">0</span>
+              <span class="chip away"><i></i></span
+              ><span class="num" id="parked">0</span>
             </dd>
           </div>
         </dl>
         <nav class="level" aria-label="Level and difficulty">
           <span class="label" id="size"></span>
-          <button type="button" class="btn quiet" id="whole">
+          <button
+            type="button"
+            class="btn quiet"
+            id="whole"
+            title="Jump to the biggest level"
+          >
             Whole hostel
           </button>
           <div class="modes" role="group" aria-label="Kind of board">
-            <button type="button" class="kind" data-kind="1">
+            <button
+              type="button"
+              class="kind"
+              data-kind="1"
+              title="Fit new arrivals into a tidy chart"
+            >
               New bookings
             </button>
-            <button type="button" class="kind" data-kind="0">Tidy up</button>
-            <button type="button" class="kind" data-kind="2">Mixed</button>
+            <button
+              type="button"
+              class="kind"
+              data-kind="0"
+              title="Fix split groups and bed changes"
+            >
+              Tidy up
+            </button>
+            <button
+              type="button"
+              class="kind"
+              data-kind="2"
+              title="New arrivals and split groups"
+            >
+              Mixed
+            </button>
           </div>
           <div class="modes" role="group" aria-label="Difficulty">
-            <button type="button" class="mode" data-hard="0">Easy</button>
-            <button type="button" class="mode" data-hard="1">Medium</button>
-            <button type="button" class="mode" data-hard="2">Hard</button>
+            <button
+              type="button"
+              class="mode"
+              data-hard="0"
+              title="Roomy: about 75% booked"
+            >
+              Easy
+            </button>
+            <button
+              type="button"
+              class="mode"
+              data-hard="1"
+              title="Busy: about 88% booked"
+            >
+              Medium
+            </button>
+            <button
+              type="button"
+              class="mode"
+              data-hard="2"
+              title="Packed: about 95% booked"
+            >
+              Hard
+            </button>
           </div>
-          <button type="button" class="toggle" id="strict" aria-pressed="false">
+          <button
+            type="button"
+            class="toggle"
+            id="strict"
+            aria-pressed="false"
+            title="Sort it in par moves: no undo, no hints"
+          >
             Par mode
           </button>
           <div class="steps">
@@ -82,6 +136,7 @@
               class="round"
               id="prev"
               aria-label="Previous level"
+              title="Previous level"
             >
               &larr;
             </button>
@@ -93,6 +148,7 @@
               class="round"
               id="next"
               aria-label="Next level"
+              title="Next level"
             >
               &rarr;
             </button>
@@ -116,6 +172,7 @@
               class="round"
               id="zoom-out"
               aria-label="Zoom out"
+              title="Zoom out (−)"
             >
               &minus;
             </button>
@@ -123,7 +180,7 @@
               type="button"
               class="zoom-no"
               id="zoom-no"
-              title="Reset zoom"
+              title="Reset zoom (0)"
             >
               100%
             </button>
@@ -132,14 +189,43 @@
               class="round"
               id="zoom-in"
               aria-label="Zoom in"
+              title="Zoom in (+)"
             >
               +
             </button>
           </div>
-          <button type="button" class="btn" id="undo">Undo</button>
-          <button type="button" class="btn" id="restart">Restart</button>
-          <button type="button" class="btn" id="hint">Hint</button>
-          <button type="button" class="btn" id="fresh">New board</button>
+          <button
+            type="button"
+            class="btn"
+            id="undo"
+            title="Take back the last move (Z)"
+          >
+            Undo
+          </button>
+          <button
+            type="button"
+            class="btn"
+            id="restart"
+            title="Put this board back to the start"
+          >
+            Restart
+          </button>
+          <button
+            type="button"
+            class="btn"
+            id="hint"
+            title="Show a next move (H)"
+          >
+            Hint
+          </button>
+          <button
+            type="button"
+            class="btn"
+            id="fresh"
+            title="New board, same level"
+          >
+            New board
+          </button>
           <button type="button" class="btn primary" id="advance" hidden>
             Next level
           </button>

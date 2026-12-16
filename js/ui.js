@@ -264,11 +264,10 @@
     $("level").textContent = p.level;
     $("prev").disabled = p.level <= 1;
     $("next").disabled = p.level >= MAX;
-    $("whole").hidden = p.rooms.length >= E.LEVELS[MAX - 1].rooms.length;
+    $("whole").disabled = p.rooms.length >= E.LEVELS[MAX - 1].rooms.length;
     $("size").textContent =
       `${p.rooms.length} rooms · ${p.R} beds · ${booked}% booked`;
-    $("par").textContent = p.par;
-    $("parlabel").textContent = p.proven ? "Par" : "Par (best known)";
+    $("par").textContent = (p.proven ? "" : "≤") + p.par;
     $("advance").textContent = p.level >= MAX ? "Another hostel" : "Next level";
     modes.forEach((m) =>
       m.setAttribute("aria-pressed", String(+m.dataset.hard === state.hard)),

@@ -60,7 +60,7 @@ body {
   justify-content: space-between;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px 28px;
+  gap: 6px 20px;
 }
 h1 {
   margin: 0 4px 0 0;
@@ -72,7 +72,7 @@ h1 {
   flex: 1 1 auto;
   display: flex;
   flex-wrap: wrap;
-  gap: 2px clamp(12px, 1.6vw, 26px);
+  gap: 2px 15px;
 }
 .hud div {
   display: flex;
@@ -100,6 +100,20 @@ h1 {
   font: 600 21px/1 var(--display);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
+}
+.num {
+  min-width: 1.2em;
+  text-align: right;
+}
+.num.est {
+  min-width: 1.75em;
+}
+#togolabel {
+  min-width: 3.8em;
+}
+#size {
+  min-width: 21em;
+  font-variant-numeric: tabular-nums;
 }
 .hud dd i {
   font-style: normal;
@@ -185,7 +199,7 @@ button {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.btn.quiet:hover {
+.btn.quiet:hover:not(:disabled) {
   text-decoration-thickness: 2px;
 }
 .modes {
@@ -736,9 +750,17 @@ button {
   );
 }
 
+@media (min-width: 960px) and (max-width: 1880px), (min-width: 1980px) {
+  .hud {
+    column-gap: 26px;
+  }
+}
 @media (max-width: 560px) {
   h1 {
     font-size: 24px;
+  }
+  .hud {
+    column-gap: 10px;
   }
   .hud dd {
     font-size: 18px;
