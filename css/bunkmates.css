@@ -11,7 +11,8 @@
   --bad: #d92818;
   --bad-ink: #8f1a10;
   --bad-soft: #e3bfb3;
-  --weekend: color-mix(in srgb, #e99863 30%, transparent);
+  --saturday: color-mix(in srgb, #adabc0 30%, transparent);
+  --sunday: color-mix(in srgb, #e99863 30%, transparent);
   --display:
     "Bricolage Grotesque", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
   --body: "Instrument Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
@@ -270,8 +271,11 @@ button {
 .grid {
   background: var(--paper-hi);
 }
-.col.we {
-  background: var(--weekend);
+.col.sat {
+  background: var(--saturday);
+}
+.col.sun {
+  background: var(--sunday);
 }
 .post {
   width: var(--u);

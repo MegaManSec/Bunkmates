@@ -11,7 +11,7 @@
   const modes = [...document.querySelectorAll(".mode")];
   const coarse = matchMedia("(pointer: coarse)");
   const STORAGE_KEY = "bunkmates";
-  const VERSION = 10;
+  const VERSION = 11;
   const MAX = E.LEVELS.length;
   const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const MONTHS = [
@@ -30,9 +30,9 @@
   ];
   const HEAD = 48;
   const HOVER_DELAY = 700;
-  const ZOOMS = [0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
+  const ZOOMS = [0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
   const PLAIN = ZOOMS.indexOf(1);
-  const DAY_RATIO = 2.2;
+  const ROW = 33;
 
   const state = {
     p: null,
@@ -203,7 +203,7 @@
       const date = new Date(first + c * 864e5),
         wd = date.getUTCDay(),
         we = wd === 0 || wd === 6;
-      if (we) cols.push({ el: mk("col we"), c });
+      if (we) cols.push({ el: mk(wd ? "col sat" : "col sun"), c });
       posts.push(mk("post"));
       const d = mk("day" + (we ? " we" : ""), dates);
       d.innerHTML = `<span>${WD[wd]}</span><b>${date.getUTCDate()}</b>`;
@@ -285,7 +285,7 @@
       bedW = snap(slim ? 20 : 26),
       base = snap(slim ? 68 : 92);
     const fit = Math.max(snap(20), under((width - base - bedW) / n)),
-      row = coarse.matches ? 25 : clamp(fit / DAY_RATIO, 17, 23),
+      row = clamp(fit * 0.8, coarse.matches ? 25 : 17, ROW),
       cw = snap(fit * Math.max(1, z)),
       half = under(cw / 2);
     const slack = width - bedW - base - n * cw,
@@ -294,9 +294,9 @@
       W = labelW + n * cw,
       pad = Math.max(0, under((width - W) / 2));
     const rh = snap(row * z),
-      gap = Math.max(u, snap(rh / 14)),
+      gap = Math.max(u, snap(rh * 0.06)),
       barH = rh - u - 2 * gap,
-      fs = Math.min((40 / 3) * z, barH * 0.78),
+      fs = Math.min((40 / 3) * Math.max(1, z), barH * 0.78),
       rowY = [];
     for (let r = 0; r < p.R; r++) rowY.push(rule + r * rh + p.rowRoom[r] * u);
     const tall = p.R * rh + (p.rooms.length - 1) * u;
@@ -309,8 +309,11 @@
     chart.style.height = tall + 2 * rule + "px";
     grid.style.cssText = `left:${labelW}px;top:${rule}px;width:${n * cw}px;height:${tall}px`;
     chart.style.setProperty("--fs", fs + "px");
-    chart.style.setProperty("--side", clamp(z, 0.62, 1.2));
-    const tip = Math.min(snap(barH * 0.55), under((cw - 3) / 2)),
+    chart.style.setProperty(
+      "--side",
+      z > 1 ? Math.min(z, 1.5) : clamp(rh / 20, 0.6, 1),
+    );
+    const tip = Math.min(snap(barH * 0.43), under((cw - 3) / 2)),
       slope = Math.hypot(tip, barH / 2) / (barH / 2);
     const shape = {
       tip,
