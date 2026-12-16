@@ -1,6 +1,6 @@
 :root {
-  --paper: #e9e0ce;
-  --paper-hi: #f5efe3;
+  --paper: #f6f3ec;
+  --paper-hi: #fbfaf6;
   --ink: #27231d;
   --ink-soft: #7a705e;
   --line: rgba(39, 35, 29, 0.17);
@@ -8,8 +8,8 @@
   --cell: rgba(39, 35, 29, 0.28);
   --good: oklch(0.79 0.05 135);
   --good-ink: oklch(0.31 0.045 135);
-  --bad: oklch(0.55 0.15 40);
-  --bad-ink: oklch(0.36 0.1 40);
+  --bad: #d92818;
+  --bad-ink: #8f1a10;
   --display:
     "Bricolage Grotesque", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
   --body: "Instrument Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
@@ -36,6 +36,9 @@ body {
   color: var(--ink);
   font: 400 14px/1.45 var(--body);
   -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 .app {
   height: 100dvh;
@@ -232,9 +235,6 @@ button {
 }
 .chart {
   position: relative;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
 }
 .gutter {
   position: sticky;
@@ -516,7 +516,10 @@ button {
 }
 .bar.todo {
   --fill: var(--bad);
-  --text: #fdf8ee;
+  --text: #fff;
+}
+.bar.todo .name {
+  font-weight: 450;
 }
 .bar.away {
   --text: var(--bad-ink);

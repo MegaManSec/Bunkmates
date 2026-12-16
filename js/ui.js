@@ -11,7 +11,7 @@
   const modes = [...document.querySelectorAll(".mode")];
   const coarse = matchMedia("(pointer: coarse)");
   const STORAGE_KEY = "bunkmates";
-  const SAVE_VERSION = 1;
+  const VERSION = 2;
   const MAX = E.LEVELS.length;
   const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const MONTHS = [
@@ -93,10 +93,11 @@
 
   function load() {
     try {
-      return JSON.parse(localStorage.getItem(STORAGE_KEY)) || {};
-    } catch {
-      return {};
-    }
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      if (saved && saved.version === VERSION) return saved;
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {}
+    return {};
   }
   function save() {
     try {
@@ -105,7 +106,7 @@
   }
   function snapshot() {
     return {
-      version: SAVE_VERSION,
+      version: VERSION,
       level: state.p.level,
       seed: state.p.seed,
       hard: state.hard,
@@ -557,12 +558,12 @@
     if (info.parked)
       return "Striped bookings are parked, off their dates or in a size of room they did not book. Point at one to see where it belongs.";
     if (p.level === 1)
-      return "Orange bookings are groups split across rooms. Drag one to a free bed in the room where the rest of its group is.";
+      return "Red bookings are groups split across rooms. Drag one to a free bed in the room where the rest of its group is.";
     if (p.level === 2)
       return "Stuck? Park a booking for a moment, on other dates or in another size of room, then bring it back. It only counts on its own dates in the size of room it booked.";
     if (p.cuts.length && p.level <= 4)
       return "A dotted line joins one guest who is booked into two beds. Put both parts in the same bed.";
-    return "Orange bookings still need sorting. Point at one to see where the rest of its group is.";
+    return "Red bookings still need sorting. Point at one to see where the rest of its group is.";
   }
   function win(announce) {
     state.won = true;
@@ -986,7 +987,7 @@
   function start() {
     const saved = load(),
       hard = saved.hard === 0 || saved.hard === 2 ? saved.hard : 1;
-    const keep = saved.version === SAVE_VERSION && Number.isFinite(saved.seed);
+    const keep = Number.isFinite(saved.seed);
     open(
       clamp(saved.level | 0, 1, MAX) || 1,
       keep ? saved.seed : newSeed(),
