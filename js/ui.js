@@ -47,6 +47,7 @@
     beds = [],
     roomEls = [],
     veils = [],
+    links = [],
     lines = [],
     names = [],
     twin = null;
@@ -166,6 +167,7 @@
     beds = [];
     roomEls = [];
     veils = [];
+    links = [];
     lines = [];
     bars = [];
     labels = [];
@@ -227,6 +229,7 @@
       bars.push(b);
       labels.push(b.querySelector(".name"));
     }
+    p.cuts.forEach(() => links.push(mk("link")));
     p.rooms.forEach(() => veils.push(mk("veil")));
     ghost = mk("ghost");
     tag = mk("tag");
@@ -379,6 +382,7 @@
         `${g.name}, ${who}, booked ${withArticle(p.segType[s])}, ${dayLabel(p.segStart[s])} to ${dayLabel(p.segEnd[s])}, ${spotName(r)}, ${need}. Arrow keys move it.`,
       );
     }
+    paintLinks(st);
     if (only) return;
     const left = new Array(p.rooms.length).fill(0);
     for (const g of p.groups) {
@@ -412,6 +416,29 @@
     $("restart").disabled = !state.history.length && !state.moves;
     $("hint").disabled = state.won;
     $("advance").hidden = !state.won;
+  }
+  function paintLinks(st) {
+    const p = state.p,
+      { rh, rowY } = geo;
+    p.cuts.forEach(([x, y], i) => {
+      const l = links[i];
+      l.hidden = st.rows[x] === st.rows[y] && st.off[x] === st.off[y];
+      if (l.hidden) return;
+      const at = (s, night) => {
+        const held = drag && drag.seg === s;
+        return [
+          leftOf(night + (held ? drag.toOff : st.off[s])) + 0.5,
+          (held ? rowY[drag.row] + drag.dy : rowY[st.rows[s]]) + (rh + 1) / 2,
+        ];
+      };
+      const [x1, y1] = at(x, p.segEnd[x]),
+        [x2, y2] = at(y, p.segStart[y]);
+      l.classList.toggle("live", !!drag && (drag.seg === x || drag.seg === y));
+      l.style.left = x1 + "px";
+      l.style.top = y1 + "px";
+      l.style.width = Math.hypot(x2 - x1, y2 - y1) + "px";
+      l.style.transform = `rotate(${Math.atan2(y2 - y1, x2 - x1)}rad) translateY(-1px)`;
+    });
   }
   function routeNow() {
     const p = state.p,
@@ -527,7 +554,7 @@
     if (p.level === 2)
       return "Stuck? Park a booking for a moment, on other dates or in another size of room, then bring it back. It only counts on its own dates in the size of room it booked.";
     if (p.cuts.length && p.level <= 4)
-      return "Some guests are booked into two beds, one after the other. Put both parts in the same bed.";
+      return "A dotted line joins one guest who is booked into two beds. Put both parts in the same bed.";
     return "Orange bookings still need sorting. Point at one to see where the rest of its group is.";
   }
   function win(announce) {
@@ -740,7 +767,7 @@
       if (drag.next) showGhost(s, toRow, toOff);
       else ghost.classList.remove("on");
       paint(drag.next || state.st, p.groups[p.segGroup[s]].segs);
-    }
+    } else paintLinks(drag.next || state.st);
     spot(s);
   }
   function creep() {
