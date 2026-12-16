@@ -11,7 +11,7 @@
   const modes = [...document.querySelectorAll(".mode")];
   const coarse = matchMedia("(pointer: coarse)");
   const STORAGE_KEY = "bunkmates";
-  const VERSION = 8;
+  const VERSION = 9;
   const MAX = E.LEVELS.length;
   const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const MONTHS = [
@@ -28,7 +28,7 @@
     "Nov",
     "Dec",
   ];
-  const HEAD = 44;
+  const HEAD = 48;
   const HOVER_DELAY = 700;
   const ZOOMS = [0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
   const PLAIN = ZOOMS.indexOf(1);
@@ -72,6 +72,9 @@
     known = null,
     wonTimer = 0,
     hoverTimer = 0;
+
+  const ruler = document.createElement("canvas").getContext("2d"),
+    ems = new Map();
 
   const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
   const bedOf = (r) => r - state.p.rooms[state.p.rowRoom[r]].start + 1;
@@ -240,6 +243,9 @@
       bars.push(b);
       labels.push(b.querySelector(".name"));
     }
+    const type = getComputedStyle(labels[0]);
+    ruler.font = `${type.fontWeight} 100px ${type.fontFamily}`;
+    ems.clear();
     p.rooms.forEach(() => veils.push(mk("veil")));
     ghost = mk("ghost");
     tag = mk("tag");
@@ -289,7 +295,8 @@
       pad = Math.max(0, under((width - W) / 2));
     const rh = snap(row * z),
       gap = Math.max(u, snap(rh / 14)),
-      fs = (coarse.matches ? 11.5 : (10 * row) / 17) * z,
+      barH = rh - u - 2 * gap,
+      fs = Math.min((40 / 3) * z, barH * 0.78),
       rowY = [];
     for (let r = 0; r < p.R; r++) rowY.push(rule + r * rh + p.rowRoom[r] * u);
     const tall = p.R * rh + (p.rooms.length - 1) * u;
@@ -303,8 +310,7 @@
     grid.style.cssText = `left:${labelW}px;top:${rule}px;width:${n * cw}px;height:${tall}px`;
     chart.style.setProperty("--fs", fs + "px");
     chart.style.setProperty("--side", clamp(z, 0.62, 1.2));
-    const barH = rh - u - 2 * gap,
-      tip = Math.min(snap(barH * 0.55), under((cw - 3) / 2)),
+    const tip = Math.min(snap(barH * 0.55), under((cw - 3) / 2)),
       slope = Math.hypot(tip, barH / 2) / (barH / 2);
     const shape = {
       tip,
@@ -360,11 +366,18 @@
   }
 
   const leftOf = (night) => geo.labelW + night * geo.cw + geo.half;
-  function nameFor(g, fit) {
-    if (g.name.length <= fit) return g.name;
-    const short = `${g.first} ${g.last[0]}.`;
-    if (short.length <= fit) return short;
-    return g.first.length <= fit ? g.first : g.first.slice(0, Math.max(0, fit));
+  const wide = (text) => {
+    let em = ems.get(text);
+    if (em === undefined)
+      ems.set(text, (em = ruler.measureText(text).width / 100));
+    return em;
+  };
+  function nameFor(g, room) {
+    for (const text of [g.name, `${g.first} ${g.last[0]}.`, g.first])
+      if (wide(text) <= room) return text;
+    let cut = g.first;
+    while (cut && wide(cut) > room) cut = cut.slice(0, -1);
+    return cut;
   }
   function paint(st = state.st, only = null) {
     const p = state.p,
@@ -400,10 +413,7 @@
       const quiet = joined && (tLen > len || (tLen === len && t < s));
       labels[s].textContent = quiet
         ? ""
-        : nameFor(
-            g,
-            Math.floor((w - 4 - 0.6 * tip * (2 - flatL - flatR)) / (fs * 0.55)),
-          );
+        : nameFor(g, (w - 4 - 0.6 * tip * (2 - flatL - flatR)) / fs);
       const who =
         g.size > 1
           ? `group of ${g.size}`
