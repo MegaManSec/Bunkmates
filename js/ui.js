@@ -11,7 +11,7 @@
   const modes = [...document.querySelectorAll(".mode")];
   const coarse = matchMedia("(pointer: coarse)");
   const STORAGE_KEY = "bunkmates";
-  const VERSION = 3;
+  const VERSION = 4;
   const MAX = E.LEVELS.length;
   const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const MONTHS = [
@@ -29,7 +29,7 @@
     "Dec",
   ];
   const HEAD = 44;
-  const HOVER_DELAY = 1500;
+  const HOVER_DELAY = 700;
 
   const state = {
     p: null,
