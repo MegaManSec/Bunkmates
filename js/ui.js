@@ -11,7 +11,7 @@
   const modes = [...document.querySelectorAll(".mode")];
   const coarse = matchMedia("(pointer: coarse)");
   const STORAGE_KEY = "bunkmates";
-  const VERSION = 7;
+  const VERSION = 8;
   const MAX = E.LEVELS.length;
   const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const MONTHS = [
@@ -276,14 +276,11 @@
     board.style.margin = `${nudge(at.top + window.scrollY)}px ${-dx}px 0 ${dx}px`;
     width = board.clientWidth;
     const slim = width < 640,
-      row = coarse.matches ? 25 : 17,
       bedW = snap(slim ? 20 : 26),
       base = snap(slim ? 68 : 92);
-    const fit = under((width - base - bedW) / n),
-      cw = Math.max(
-        snap(12),
-        snap(Math.max(20, Math.min(fit, row * DAY_RATIO)) * z),
-      ),
+    const fit = Math.max(snap(20), under((width - base - bedW) / n)),
+      row = coarse.matches ? 25 : clamp(fit / DAY_RATIO, 17, 23),
+      cw = snap(fit * Math.max(1, z)),
       half = under(cw / 2);
     const slack = width - bedW - base - n * cw,
       roomW = base + (slack > u && slack < cw ? under(slack) - u : 0),
@@ -292,7 +289,7 @@
       pad = Math.max(0, under((width - W) / 2));
     const rh = snap(row * z),
       gap = Math.max(u, snap(rh / 14)),
-      fs = (coarse.matches ? 11.5 : 10) * z,
+      fs = (coarse.matches ? 11.5 : (10 * row) / 17) * z,
       rowY = [];
     for (let r = 0; r < p.R; r++) rowY.push(rule + r * rh + p.rowRoom[r] * u);
     const tall = p.R * rh + (p.rooms.length - 1) * u;
@@ -965,7 +962,13 @@
   document.addEventListener("keydown", (e) => {
     if (wonBox.open || e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key.toLowerCase();
-    if (k === "z" || k === "u") undo();
+    if (k === "escape" && drag) {
+      const { el, id } = drag;
+      drop({ type: "pointercancel", pointerId: id });
+      try {
+        el.releasePointerCapture(id);
+      } catch {}
+    } else if (k === "z" || k === "u") undo();
     else if (k === "h") showHint();
     else if (k === "+" || k === "=") setZoom(zoom + 1);
     else if (k === "-") setZoom(zoom - 1);
