@@ -11,7 +11,7 @@
   const modes = [...document.querySelectorAll(".mode")];
   const coarse = matchMedia("(pointer: coarse)");
   const STORAGE_KEY = "bunkmates";
-  const VERSION = 5;
+  const VERSION = 6;
   const MAX = E.LEVELS.length;
   const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const MONTHS = [
@@ -534,8 +534,6 @@
     const p = state.p;
     if (info.parked)
       return "Striped bookings are parked, off their dates or in a size of room they did not book. Click one to see where it belongs.";
-    if (p.level === 1)
-      return "Red bookings are groups split across rooms. Drag one to a free bed in the room where the rest of its group is.";
     if (p.level === 2)
       return "Stuck? Park a booking for a moment, on other dates or in another size of room, then bring it back. It only counts on its own dates in the size of room it booked.";
     if (p.cuts.length && p.level <= 4)
@@ -619,9 +617,8 @@
       name = p.groups[p.segGroup[s]].name,
       b = bars[s];
     hinted = step;
+    void b.offsetWidth;
     b.classList.add("hint");
-    b.style.setProperty("--ny", Math.sign(step.row - st.rows[s]));
-    b.style.setProperty("--nx", Math.sign(step.off - st.off[s]));
     showGhost(s, step.row, step.off);
     reveal(st.rows[s], step.row, true, leftOf(p.segStart[s] + st.off[s]));
     if (step.off)
