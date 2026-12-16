@@ -11,7 +11,7 @@
   const modes = [...document.querySelectorAll(".mode")];
   const coarse = matchMedia("(pointer: coarse)");
   const STORAGE_KEY = "bunkmates";
-  const VERSION = 14;
+  const VERSION = 15;
   const MAX = E.LEVELS.length;
   const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const MONTHS = [
@@ -155,9 +155,8 @@
     requestAnimationFrame(() =>
       requestAnimationFrame(() => chart.classList.remove("still")),
     );
-    const info = E.status(p, state.st);
-    if (info.solved) win(false);
-    else say(tipFor(info));
+    if (E.status(p, state.st).solved) win(false);
+    else say("");
     save();
   }
 
@@ -493,10 +492,11 @@
     known = { st, found };
     return found;
   }
-  function showGhost(s, row, off) {
+  function showGhost(s, row, off, tip = false) {
     const p = state.p;
     ghost.style.cssText = `left:${leftOf(p.segStart[s] + off)}px;width:${(p.segEnd[s] - p.segStart[s]) * geo.cw + geo.u}px;top:${geo.rowY[row] + geo.u + geo.gap}px;height:${geo.rh - geo.u - 2 * geo.gap}px`;
     ghost.classList.add("on");
+    ghost.classList.toggle("tip", tip);
   }
   function veil(seg) {
     const p = state.p;
@@ -578,16 +578,6 @@
   function say(text) {
     msg.textContent = text;
   }
-  function tipFor(info) {
-    const p = state.p;
-    if (info.parked)
-      return "Striped bookings are parked, off their dates or in a size of room they did not book. Click one to see where it belongs.";
-    if (p.level === 2)
-      return "Stuck? Park a booking for a moment, on other dates or in another size of room, then bring it back. It only counts on its own dates in the size of room it booked.";
-    if (p.cuts.length && p.level <= 4)
-      return "Some guests are booked into two beds, one after the other. Put both parts in the same bed.";
-    return "Red bookings still need sorting. Click one to see where the rest of its group is.";
-  }
   function win(announce) {
     state.won = true;
     chart.classList.add("won");
@@ -662,22 +652,13 @@
       return;
     }
     const s = step.seg,
-      name = p.groups[p.segGroup[s]].name,
       b = bars[s];
     hinted = step;
     void b.offsetWidth;
     b.classList.add("hint");
-    showGhost(s, step.row, step.off);
+    showGhost(s, step.row, step.off, true);
     reveal(st.rows[s], step.row, true, leftOf(p.segStart[s] + st.off[s]));
-    if (step.off)
-      say(
-        `Park ${name} in ${spotName(step.row)} from ${dayLabel(p.segStart[s] + step.off)} for now.`,
-      );
-    else if (wrongAt(s, step.row))
-      say(`Park ${name} in ${spotName(step.row)} for now.`);
-    else if (st.off[s] || wrongAt(s, st.rows[s]))
-      say(`Bring ${name} back to ${spotName(step.row)}.`);
-    else say(`Move ${name} to ${spotName(step.row)}.`);
+    say("");
   }
 
   function commit(next, s) {
@@ -691,7 +672,7 @@
     if (info.solved) win(true);
     else {
       paint();
-      say(tipFor(info));
+      say("");
     }
     for (const g of p.groups) {
       if (!info.ok[g.id] || before[g.id]) continue;
@@ -712,7 +693,7 @@
     Object.assign(state, { st, history, moves, won: false });
     chart.classList.remove("won");
     paint();
-    say(tipFor(E.status(state.p, st)));
+    say("");
     save();
   }
   function undo() {
@@ -976,6 +957,7 @@
     if (wonBox.open || e.metaKey || e.ctrlKey || e.altKey) return;
     const k = e.key.toLowerCase();
     if (k === "escape" && drag) {
+      e.preventDefault();
       const { el, id } = drag;
       drop({ type: "pointercancel", pointerId: id });
       try {
@@ -1024,7 +1006,7 @@
     chart.classList.add("still");
     unspot();
     paint();
-    if (hinted) showGhost(hinted.seg, hinted.row, hinted.off);
+    if (hinted) showGhost(hinted.seg, hinted.row, hinted.off, true);
     requestAnimationFrame(() => chart.classList.remove("still"));
   }
   let queued = 0;

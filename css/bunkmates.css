@@ -445,6 +445,13 @@ button {
 .ghost.on {
   opacity: 1;
 }
+.ghost.tip {
+  background: repeating-linear-gradient(
+    45deg,
+    transparent 0 4px,
+    color-mix(in srgb, var(--ink-soft) 70%, transparent) 4px 6px
+  );
+}
 .tag {
   z-index: 8;
   transform: translateX(-50%);
@@ -552,7 +559,7 @@ button {
   animation: pop 0.38s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
 .bar.hint .body {
-  animation: buzz 0.25s linear 20;
+  animation: buzz 0.25s linear 12;
 }
 .chart.won .bar .body {
   animation: settle 0.55s cubic-bezier(0.3, 1.4, 0.5, 1) both;
@@ -767,7 +774,6 @@ button {
     transition: none;
   }
   .bar.pop .body,
-  .bar.hint .body,
   .chart.won .bar .body {
     animation: none;
   }
