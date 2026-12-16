@@ -11,7 +11,7 @@
   const modes = [...document.querySelectorAll(".mode")];
   const coarse = matchMedia("(pointer: coarse)");
   const STORAGE_KEY = "bunkmates";
-  const VERSION = 6;
+  const VERSION = 7;
   const MAX = E.LEVELS.length;
   const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const MONTHS = [
@@ -30,6 +30,9 @@
   ];
   const HEAD = 44;
   const HOVER_DELAY = 700;
+  const ZOOMS = [0.6, 0.7, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
+  const PLAIN = ZOOMS.indexOf(1);
+  const DAY_RATIO = 2.2;
 
   const state = {
     p: null,
@@ -49,6 +52,7 @@
     roomEls = [],
     veils = [],
     lines = [],
+    posts = [],
     names = [],
     twin = null;
   let ghost = null,
@@ -64,6 +68,7 @@
     hinted = null,
     spotted = null;
   let width = 0,
+    zoom = PLAIN,
     known = null,
     wonTimer = 0,
     hoverTimer = 0;
@@ -111,6 +116,7 @@
       level: state.p.level,
       seed: state.p.seed,
       hard: state.hard,
+      zoom: ZOOMS[zoom],
       at: pack(state.st),
       history: state.history.slice(-400),
       moves: state.moves,
@@ -170,6 +176,7 @@
     roomEls = [];
     veils = [];
     lines = [];
+    posts = [];
     bars = [];
     labels = [];
     names = [];
@@ -194,6 +201,7 @@
         wd = date.getUTCDay(),
         we = wd === 0 || wd === 6;
       if (we) cols.push({ el: mk("col we"), c });
+      posts.push(mk("post"));
       const d = mk("day" + (we ? " we" : ""), dates);
       d.innerHTML = `<span>${WD[wd]}</span><b>${date.getUTCDate()}</b>`;
       d.dataset.wd = WD[wd];
@@ -254,49 +262,72 @@
 
   function measure() {
     const p = state.p,
-      n = p.D + 1;
+      n = p.D + 1,
+      z = ZOOMS[zoom],
+      dpr = window.devicePixelRatio || 1;
+    const snap = (x) => Math.round(x * dpr) / dpr,
+      under = (x) => Math.floor(x * dpr + 0.001) / dpr,
+      nudge = (x) => (Math.round(x * dpr) - x * dpr) / dpr,
+      u = Math.max(1, Math.round(dpr)) / dpr,
+      rule = 2 * u;
+    board.style.margin = "0";
+    const at = board.getBoundingClientRect(),
+      dx = nudge(at.left + window.scrollX);
+    board.style.margin = `${nudge(at.top + window.scrollY)}px ${-dx}px 0 ${dx}px`;
     width = board.clientWidth;
     const slim = width < 640,
-      bedW = slim ? 20 : 26,
-      base = slim ? 68 : 92;
-    const cw = Math.max(20, Math.floor((width - base - bedW) / n));
-    const roomW = Math.max(base, width - bedW - n * cw),
+      row = coarse.matches ? 25 : 17,
+      bedW = snap(slim ? 20 : 26),
+      base = snap(slim ? 68 : 92);
+    const fit = under((width - base - bedW) / n),
+      cw = Math.max(
+        snap(12),
+        snap(Math.max(20, Math.min(fit, row * DAY_RATIO)) * z),
+      ),
+      half = under(cw / 2);
+    const slack = width - bedW - base - n * cw,
+      roomW = base + (slack > u && slack < cw ? under(slack) - u : 0),
       labelW = roomW + bedW,
-      W = labelW + n * cw;
-    const rh = coarse.matches ? 25 : 17,
-      gap = rh >= 22 ? 2 : 1,
-      fs = rh >= 22 ? 11.5 : 10,
+      W = labelW + n * cw,
+      pad = Math.max(0, under((width - W) / 2));
+    const rh = snap(row * z),
+      gap = Math.max(u, snap(rh / 14)),
+      fs = (coarse.matches ? 11.5 : 10) * z,
       rowY = [];
-    for (let r = 0; r < p.R; r++) rowY.push(2 + r * rh + p.rowRoom[r]);
-    const tall = p.R * rh + p.rooms.length - 1;
+    for (let r = 0; r < p.R; r++) rowY.push(rule + r * rh + p.rowRoom[r] * u);
+    const tall = p.R * rh + (p.rooms.length - 1) * u;
     dates.classList.toggle("tight", cw < 30);
     chart.classList.toggle("slim", slim);
     sheet.style.width = W + "px";
-    chart.style.height = tall + 4 + "px";
-    grid.style.cssText = `left:${labelW}px;top:2px;width:${n * cw}px;height:${tall}px;background-size:${cw}px 100%;background-position:${cw >> 1}px 0`;
+    sheet.style.marginLeft = pad + "px";
+    sheet.style.setProperty("--u", u + "px");
+    dates.style.height = snap(HEAD) + "px";
+    chart.style.height = tall + 2 * rule + "px";
+    grid.style.cssText = `left:${labelW}px;top:${rule}px;width:${n * cw}px;height:${tall}px`;
     chart.style.setProperty("--fs", fs + "px");
-    const barH = rh - 1 - 2 * gap,
-      tip = Math.min(Math.round(barH * 0.55), (cw - 3) >> 1),
+    chart.style.setProperty("--side", clamp(z, 0.62, 1.2));
+    const barH = rh - u - 2 * gap,
+      tip = Math.min(snap(barH * 0.55), under((cw - 3) / 2)),
       slope = Math.hypot(tip, barH / 2) / (barH / 2);
     const shape = {
       tip,
-      "fill-shoulder": tip * (1 - 2 / barH) + slope - 1,
-      "fill-point": slope - 1,
+      "fill-shoulder": tip * (1 - (2 * u) / barH) + (slope - 1) * u,
+      "fill-point": (slope - 1) * u,
     };
     for (const [name, px] of Object.entries(shape))
-      chart.style.setProperty("--" + name, px.toFixed(2) + "px");
+      chart.style.setProperty("--" + name, px.toFixed(3) + "px");
     corner.style.width = gutter.style.width = labelW + "px";
-    rail.style.left = labelW - 1 + "px";
+    rail.style.cssText = `left:${labelW - u}px;top:${rule}px;bottom:${u}px`;
     p.rooms.forEach((room, i) => {
       const top = rowY[room.start],
         high = room.beds * rh;
       roomEls[i].style.cssText =
-        `top:${top + 1}px;height:${high - 1}px;width:${roomW}px`;
-      veils[i].style.cssText = `top:${top + 1}px;height:${high - 1}px`;
+        `top:${top + u}px;height:${high - u}px;width:${roomW}px`;
+      veils[i].style.cssText = `top:${top + u}px;height:${high - u}px`;
       lines[p.R + i].style.top = top + high + "px";
     });
     for (const col of cols)
-      col.el.style.cssText = `left:${labelW + col.c * cw}px;width:${cw}px;top:2px;height:${tall}px`;
+      col.el.style.cssText = `left:${labelW + col.c * cw}px;width:${cw}px;top:${rule}px;height:${tall}px`;
     months.forEach((m, i) => {
       const next = i + 1 < months.length ? months[i + 1].c : n;
       m.el.style.cssText = `left:${labelW + m.c * cw}px;width:${(next - m.c) * cw}px`;
@@ -305,12 +336,14 @@
       days[c].style.cssText = `left:${labelW + c * cw}px;width:${cw}px`;
       days[c].firstChild.textContent =
         cw < 34 ? days[c].dataset.wd.slice(0, 2) : days[c].dataset.wd;
+      posts[c].style.cssText =
+        `left:${labelW + c * cw + half}px;top:${rule}px;height:${tall}px`;
     }
     for (let r = 0; r < p.R; r++) {
       lines[r].style.cssText = `top:${rowY[r]}px;left:${roomW}px`;
       lines[r].hidden = r === p.rooms[p.rowRoom[r]].start;
       beds[r].style.cssText =
-        `left:${roomW}px;top:${rowY[r] + 1}px;width:${bedW}px;height:${rh - 1}px;line-height:${rh - 1}px`;
+        `left:${roomW}px;top:${rowY[r] + u}px;width:${bedW}px;height:${rh - u}px;line-height:${rh - u}px`;
     }
     geo = {
       cw,
@@ -321,10 +354,15 @@
       gap,
       W,
       tip,
+      u,
+      half,
     };
+    $("zoom-no").textContent = Math.round(z * 100) + "%";
+    $("zoom-out").disabled = zoom <= 0;
+    $("zoom-in").disabled = zoom >= ZOOMS.length - 1;
   }
 
-  const leftOf = (night) => geo.labelW + night * geo.cw + (geo.cw >> 1);
+  const leftOf = (night) => geo.labelW + night * geo.cw + geo.half;
   function nameFor(g, fit) {
     if (g.name.length <= fit) return g.name;
     const short = `${g.first} ${g.last[0]}.`;
@@ -333,7 +371,7 @@
   }
   function paint(st = state.st, only = null) {
     const p = state.p,
-      { cw, rh, rowY, tip, fs, gap } = geo;
+      { cw, rh, rowY, tip, fs, gap, u } = geo;
     const info = E.status(p, st),
       list = only || p.order;
     for (const s of list) {
@@ -351,15 +389,15 @@
       if (drag && s === drag.seg) continue;
       const t = twin[s],
         joined = t >= 0 && st.rows[t] === r && !st.off[t] && !st.off[s];
-      const w = len * cw + 1;
+      const w = len * cw + u;
       const flatL = joined && t < s,
         flatR = joined && t > s;
       b.classList.toggle("flat-l", flatL);
       b.classList.toggle("flat-r", flatR);
       b.style.left = leftOf(from) + "px";
-      b.style.top = rowY[r] + 1 + gap + "px";
+      b.style.top = rowY[r] + u + gap + "px";
       b.style.width = w + "px";
-      b.style.height = rh - 1 - 2 * gap + "px";
+      b.style.height = rh - u - 2 * gap + "px";
       if (only) continue;
       const tLen = joined ? p.segEnd[t] - p.segStart[t] : 0;
       const quiet = joined && (tLen > len || (tLen === len && t < s));
@@ -447,7 +485,7 @@
   }
   function showGhost(s, row, off) {
     const p = state.p;
-    ghost.style.cssText = `left:${leftOf(p.segStart[s] + off)}px;width:${(p.segEnd[s] - p.segStart[s]) * geo.cw + 1}px;top:${geo.rowY[row] + 1 + geo.gap}px;height:${geo.rh - 1 - 2 * geo.gap}px`;
+    ghost.style.cssText = `left:${leftOf(p.segStart[s] + off)}px;width:${(p.segEnd[s] - p.segStart[s]) * geo.cw + geo.u}px;top:${geo.rowY[row] + geo.u + geo.gap}px;height:${geo.rh - geo.u - 2 * geo.gap}px`;
     ghost.classList.add("on");
   }
   function veil(seg) {
@@ -500,7 +538,7 @@
       row = held ? drag.toRow : state.st.rows[s];
     const y = held ? geo.rowY[drag.row] + drag.dy : geo.rowY[row];
     cap.style.left = band.style.left = leftOf(a) + "px";
-    cap.style.width = band.style.width = (b - a) * geo.cw + 1 + "px";
+    cap.style.width = band.style.width = (b - a) * geo.cw + geo.u + "px";
     cap.classList.toggle("on", marked);
     band.classList.toggle("on", marked && (!!held || off !== 0));
     veil(marked && (held || wrongAt(s, row)) ? s : null);
@@ -929,6 +967,9 @@
     const k = e.key.toLowerCase();
     if (k === "z" || k === "u") undo();
     else if (k === "h") showHint();
+    else if (k === "+" || k === "=") setZoom(zoom + 1);
+    else if (k === "-") setZoom(zoom - 1);
+    else if (k === "0") setZoom(PLAIN);
   });
 
   $("undo").addEventListener("click", undo);
@@ -954,31 +995,63 @@
     }),
   );
 
+  function redraw() {
+    const was = geo;
+    measure();
+    if (
+      was.cw === geo.cw &&
+      was.rh === geo.rh &&
+      was.labelW === geo.labelW &&
+      was.u === geo.u
+    )
+      return;
+    chart.classList.add("still");
+    unspot();
+    paint();
+    if (hinted) showGhost(hinted.seg, hinted.row, hinted.off);
+    requestAnimationFrame(() => chart.classList.remove("still"));
+  }
   let queued = 0;
   const refit = () => {
     cancelAnimationFrame(queued);
     queued = requestAnimationFrame(() => {
-      if (!state.p || drag) return;
-      const was = geo;
-      measure();
-      if (was.cw === geo.cw && was.rh === geo.rh && was.labelW === geo.labelW)
-        return;
-      chart.classList.add("still");
-      unspot();
-      paint();
-      if (hinted) showGhost(hinted.seg, hinted.row, hinted.off);
-      requestAnimationFrame(() => chart.classList.remove("still"));
+      if (state.p && !drag) redraw();
     });
   };
-  new ResizeObserver(() => {
-    if (board.clientWidth !== width) refit();
-  }).observe(board);
+  new ResizeObserver(refit).observe(board);
   window.addEventListener("resize", refit);
+  document.fonts.ready.then(refit);
+  const density = () =>
+    matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`).addEventListener(
+      "change",
+      () => {
+        density();
+        refit();
+      },
+      { once: true },
+    );
+  density();
+
+  function setZoom(to) {
+    to = clamp(to, 0, ZOOMS.length - 1);
+    if (to === zoom || drag) return;
+    const days = board.scrollLeft / geo.cw,
+      rows = board.scrollTop / geo.rh;
+    zoom = to;
+    redraw();
+    board.scrollLeft = days * geo.cw;
+    board.scrollTop = rows * geo.rh;
+    save();
+  }
+  $("zoom-out").addEventListener("click", () => setZoom(zoom - 1));
+  $("zoom-in").addEventListener("click", () => setZoom(zoom + 1));
+  $("zoom-no").addEventListener("click", () => setZoom(PLAIN));
 
   function start() {
     const saved = load(),
       hard = saved.hard === 0 || saved.hard === 2 ? saved.hard : 1;
     const keep = Number.isFinite(saved.seed);
+    if (ZOOMS.includes(saved.zoom)) zoom = ZOOMS.indexOf(saved.zoom);
     open(
       clamp(saved.level | 0, 1, MAX) || 1,
       keep ? saved.seed : newSeed(),

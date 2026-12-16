@@ -93,6 +93,32 @@
       <div class="below">
         <p class="msg" id="msg" aria-live="polite"></p>
         <div class="actions">
+          <div class="zoom" role="group" aria-label="Chart zoom">
+            <button
+              type="button"
+              class="round"
+              id="zoom-out"
+              aria-label="Zoom out"
+            >
+              &minus;
+            </button>
+            <button
+              type="button"
+              class="zoom-no"
+              id="zoom-no"
+              title="Reset zoom"
+            >
+              100%
+            </button>
+            <button
+              type="button"
+              class="round"
+              id="zoom-in"
+              aria-label="Zoom in"
+            >
+              +
+            </button>
+          </div>
           <button type="button" class="btn" id="undo">Undo</button>
           <button type="button" class="btn" id="restart">Restart</button>
           <button type="button" class="btn" id="hint">Hint</button>
@@ -137,7 +163,7 @@
         </p>
         <p>
           Keys: arrows move a booking, Shift with up or down jumps a room, Z
-          undoes, H hints.
+          undoes, H hints, + and &minus; zoom the chart.
         </p>
         <button
           type="button"

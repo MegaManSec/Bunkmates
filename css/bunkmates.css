@@ -213,8 +213,8 @@ button {
   border-bottom: 1px solid var(--rule);
 }
 .sheet {
+  --u: 1px;
   position: relative;
-  margin: 0 auto;
 }
 .dates {
   position: sticky;
@@ -223,7 +223,7 @@ button {
   height: 44px;
   background: var(--paper);
   box-shadow:
-    0 2px 0 var(--rule),
+    0 calc(2 * var(--u)) 0 var(--rule),
     0 -3px 0 var(--paper);
 }
 .corner {
@@ -232,9 +232,10 @@ button {
   z-index: 2;
   height: 100%;
   background: var(--paper);
-  box-shadow: inset -1px 0 0 var(--cell);
+  box-shadow: inset calc(-1 * var(--u)) 0 0 var(--cell);
 }
 .chart {
+  --side: 1;
   position: relative;
 }
 .gutter {
@@ -246,6 +247,7 @@ button {
 }
 .grid,
 .col,
+.post,
 .line,
 .rail,
 .day,
@@ -261,27 +263,28 @@ button {
   position: absolute;
 }
 .grid {
-  background: var(--paper-hi)
-    linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background: var(--paper-hi);
 }
 .col.we {
   background: rgba(39, 35, 29, 0.05);
 }
+.post {
+  width: var(--u);
+  background: var(--line);
+}
 .line {
   left: 0;
   right: 0;
-  height: 1px;
+  height: var(--u);
   background: var(--line);
 }
 .line.edge {
-  height: 2px;
+  height: calc(2 * var(--u));
   z-index: 5;
   background: rgba(39, 35, 29, 0.65);
 }
 .rail {
-  top: 2px;
-  bottom: 1px;
-  width: 1px;
+  width: var(--u);
   background: rgba(39, 35, 29, 0.24);
 }
 .day {
@@ -324,8 +327,8 @@ button {
   border-right: 1px solid var(--cell);
 }
 .cap {
-  bottom: -2px;
-  height: 2px;
+  bottom: calc(-2 * var(--u));
+  height: calc(2 * var(--u));
   background: var(--ink);
   opacity: 0;
   transition: opacity 0.12s;
@@ -338,7 +341,7 @@ button {
   background: var(--paper);
   text-align: right;
   color: var(--ink-soft);
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--side));
   font-variant-numeric: tabular-nums;
 }
 .room {
@@ -353,17 +356,17 @@ button {
   white-space: nowrap;
 }
 .room b {
-  font: 600 10.5px/1 var(--body);
+  font: 600 calc(10.5px * var(--side)) / 1 var(--body);
   letter-spacing: 0.11em;
   text-transform: uppercase;
 }
 .room span {
-  font-size: 11.5px;
+  font-size: calc(11.5px * var(--side));
   line-height: 1;
   color: var(--ink-soft);
 }
 .room i {
-  font: 600 11.5px/1 var(--body);
+  font: 600 calc(11.5px * var(--side)) / 1 var(--body);
 }
 .room i:empty {
   display: none;
@@ -379,20 +382,20 @@ button {
 }
 .room.flat i {
   min-width: 14px;
-  padding: 2px 4px;
+  padding: calc(2px * var(--side)) 4px;
   border-radius: 7px;
   background: var(--ink);
   color: var(--paper-hi);
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--side));
   text-align: center;
 }
 .chart.slim .room b {
-  font-size: 9.5px;
+  font-size: calc(9.5px * var(--side));
   letter-spacing: 0.06em;
 }
 .chart.slim .room span,
 .chart.slim .room i {
-  font-size: 10.5px;
+  font-size: calc(10.5px * var(--side));
 }
 .chart.slim .bed {
   padding-right: 5px;
@@ -402,8 +405,8 @@ button {
   bottom: 0;
   background: rgba(39, 35, 29, 0.055);
   box-shadow:
-    inset 1px 0 0 rgba(39, 35, 29, 0.22),
-    inset -1px 0 0 rgba(39, 35, 29, 0.22);
+    inset var(--u) 0 0 rgba(39, 35, 29, 0.22),
+    inset calc(-1 * var(--u)) 0 0 rgba(39, 35, 29, 0.22);
   opacity: 0;
   pointer-events: none;
   transition: opacity 0.12s;
@@ -491,7 +494,7 @@ button {
 }
 .bar .fill {
   position: absolute;
-  inset: 1px calc(1px * var(--r)) 1px calc(1px * var(--l));
+  inset: var(--u) calc(var(--u) * var(--r)) var(--u) calc(var(--u) * var(--l));
   background: var(--fill);
   clip-path: polygon(
     calc(var(--fill-shoulder) * var(--l)) 0,
@@ -619,6 +622,21 @@ button {
 }
 .actions .quiet {
   margin-left: 8px;
+}
+.zoom {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-right: 10px;
+}
+.zoom-no {
+  min-width: 44px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  font: 600 12.5px/1 var(--body);
+  font-variant-numeric: tabular-nums;
 }
 
 .panel {
