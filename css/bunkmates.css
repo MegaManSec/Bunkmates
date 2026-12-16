@@ -200,7 +200,19 @@ button {
     background-color 0.15s,
     color 0.15s;
 }
-.mode[aria-pressed="true"] {
+.toggle {
+  padding: 6px 12px;
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+  background: transparent;
+  cursor: pointer;
+  font: 500 12.5px/1.2 var(--body);
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+}
+.mode[aria-pressed="true"],
+.toggle[aria-pressed="true"] {
   background: var(--ink);
   color: var(--paper-hi);
 }
@@ -565,8 +577,12 @@ button {
   animation: settle 0.55s cubic-bezier(0.3, 1.4, 0.5, 1) both;
   animation-delay: calc(var(--s) * 22ms);
 }
-.chart.won .bar {
+.chart.won .bar,
+.chart.lost .bar {
   cursor: default;
+}
+.chart.lost .bar {
+  opacity: 0.55;
 }
 .chart.still .bar {
   transition: none;

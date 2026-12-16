@@ -11,7 +11,7 @@
   const modes = [...document.querySelectorAll(".mode")];
   const coarse = matchMedia("(pointer: coarse)");
   const STORAGE_KEY = "bunkmates";
-  const VERSION = 15;
+  const VERSION = 16;
   const MAX = E.LEVELS.length;
   const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const MONTHS = [
@@ -40,7 +40,9 @@
     history: [],
     moves: 0,
     won: false,
+    lost: false,
     hard: 1,
+    strict: false,
   };
   let geo = null,
     bars = [],
@@ -119,6 +121,7 @@
       level: state.p.level,
       seed: state.p.seed,
       hard: state.hard,
+      strict: state.strict,
       zoom: ZOOMS[zoom],
       at: pack(state.st),
       history: state.history.slice(-400),
@@ -134,6 +137,7 @@
       history: [],
       moves: 0,
       won: false,
+      lost: false,
       hard,
     });
     closeWon();
@@ -147,7 +151,7 @@
     }
     drag = pending = hinted = spotted = known = null;
     chart.classList.add("still");
-    chart.classList.remove("won");
+    chart.classList.remove("won", "lost");
     buildChart();
     measure();
     paint();
@@ -156,6 +160,7 @@
       requestAnimationFrame(() => chart.classList.remove("still")),
     );
     if (E.status(p, state.st).solved) win(false);
+    else if (missed()) lose(false);
     else say("");
     save();
   }
@@ -448,12 +453,15 @@
           ? `${left[i]} to sort`
           : left[i];
     });
-    const found = info.solved ? null : routeNow();
-    $("togo").textContent = info.solved
-      ? 0
-      : !found
-        ? "?"
-        : (found.proven ? "" : "≤") + found.path.length;
+    const found = info.solved || state.strict ? null : routeNow();
+    $("togolabel").textContent = state.strict ? "Left" : "To go";
+    $("togo").textContent = state.strict
+      ? Math.max(0, p.par - state.moves)
+      : info.solved
+        ? 0
+        : !found
+          ? "?"
+          : (found.proven ? "" : "≤") + found.path.length;
     $("moves").textContent = state.moves;
     for (const [id, n] of [
       ["apart", info.multi - info.together],
@@ -463,9 +471,10 @@
       $(id).textContent = n;
       $(id).closest(".key").classList.toggle("zero", !n);
     }
-    $("undo").disabled = !state.history.length;
+    $("undo").disabled = state.strict || !state.history.length;
     $("restart").disabled = !state.history.length && !state.moves;
-    $("hint").disabled = state.won;
+    $("hint").disabled = state.won || state.lost || state.strict;
+    $("strict").setAttribute("aria-pressed", String(state.strict));
     $("advance").hidden = !state.won;
   }
   function routeNow() {
@@ -578,12 +587,21 @@
   function say(text) {
     msg.textContent = text;
   }
-  function win(announce) {
+  const plural = (n) => `${n} ${n === 1 ? "move" : "moves"}`;
+  function announce(title, text, action) {
+    $("won-level").textContent =
+      `Level ${state.p.level} \u00b7 ${modes.find((b) => +b.dataset.hard === state.hard).textContent}`;
+    $("won-title").textContent = title;
+    $("won-text").textContent = text;
+    $("won-next").textContent = action;
+    wonTimer = setTimeout(() => wonBox.showModal(), 700);
+  }
+  function win(show) {
     state.won = true;
     chart.classList.add("won");
     const m = state.moves,
       par = state.p.par,
-      count = `${m} ${m === 1 ? "move" : "moves"}`;
+      count = plural(m);
     const verdict =
       m < par
         ? `${par - m} under par.`
@@ -592,12 +610,28 @@
           : `Par is ${par}.`;
     say(`Sorted in ${count}. ${verdict}`);
     paint();
-    if (!announce) return;
-    $("won-level").textContent =
-      `Level ${state.p.level} \u00b7 ${modes.find((b) => +b.dataset.hard === state.hard).textContent}`;
-    $("won-text").textContent = `${count}. ${verdict}`;
-    $("won-next").textContent = $("advance").textContent;
-    wonTimer = setTimeout(() => wonBox.showModal(), 700);
+    if (show)
+      announce("All sorted", `${count}. ${verdict}`, $("advance").textContent);
+  }
+  function need() {
+    const found = routeNow();
+    return Math.max(1, (found && found.floor) || 0);
+  }
+  function missed() {
+    return state.strict && state.moves + need() > state.p.par;
+  }
+  function lose(show) {
+    state.lost = true;
+    chart.classList.add("lost");
+    const m = state.moves,
+      par = state.p.par;
+    const text =
+      m >= par
+        ? `All ${plural(par)} used.`
+        : `Par is ${par}. After ${plural(m)} the board needs at least ${need()} more.`;
+    say(`Par missed. ${text}`);
+    paint();
+    if (show) announce("Par missed", text, "Try again");
   }
   function closeWon() {
     clearTimeout(wonTimer);
@@ -637,7 +671,7 @@
     hinted = null;
   }
   function showHint() {
-    if (state.won || drag) return;
+    if (state.won || state.lost || state.strict || drag) return;
     clearHint();
     const p = state.p,
       st = state.st,
@@ -670,6 +704,7 @@
     state.moves++;
     const info = E.status(p, next);
     if (info.solved) win(true);
+    else if (missed()) lose(true);
     else {
       paint();
       say("");
@@ -690,14 +725,14 @@
   function rewind(st, history, moves) {
     clearHint();
     closeWon();
-    Object.assign(state, { st, history, moves, won: false });
-    chart.classList.remove("won");
+    Object.assign(state, { st, history, moves, won: false, lost: false });
+    chart.classList.remove("won", "lost");
     paint();
     say("");
     save();
   }
   function undo() {
-    if (!state.history.length || drag) return;
+    if (state.strict || !state.history.length || drag) return;
     const history = state.history.slice(),
       last = history.pop(),
       st = E.place(state.p, state.st, last.seg, last.row, last.off);
@@ -827,6 +862,7 @@
       drag ||
       pending ||
       state.won ||
+      state.lost ||
       (e.pointerType === "mouse" && e.button !== 0)
     )
       return;
@@ -927,7 +963,7 @@
       st = state.st;
     const dr = e.key === "ArrowUp" ? -1 : e.key === "ArrowDown" ? 1 : 0,
       dc = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
-    if (!b || (!dr && !dc) || state.won || drag) return;
+    if (!b || (!dr && !dc) || state.won || state.lost || drag) return;
     e.preventDefault();
     const s = +b.dataset.seg;
     let next = dc ? E.place(p, st, s, st.rows[s], st.off[s] + dc) : null;
@@ -971,7 +1007,17 @@
   });
 
   $("undo").addEventListener("click", undo);
-  $("restart").addEventListener("click", () => rewind(E.begin(state.p), [], 0));
+  const restart = () => rewind(E.begin(state.p), [], 0);
+  $("restart").addEventListener("click", restart);
+  $("strict").addEventListener("click", () => {
+    if (drag) return;
+    state.strict = !state.strict;
+    if (state.won) {
+      paint();
+      save();
+    } else if (state.strict) restart();
+    else rewind(state.st, state.history, state.moves);
+  });
   $("hint").addEventListener("click", showHint);
   $("fresh").addEventListener("click", () =>
     open(state.p.level, newSeed(), state.hard),
@@ -980,7 +1026,9 @@
     open(Math.min(MAX, state.p.level + 1), newSeed(), state.hard);
   $("advance").addEventListener("click", advance);
   $("next").addEventListener("click", advance);
-  $("won-next").addEventListener("click", advance);
+  $("won-next").addEventListener("click", () =>
+    state.lost ? restart() : advance(),
+  );
   $("won-close").addEventListener("click", closeWon);
   $("prev").addEventListener("click", () =>
     open(Math.max(1, state.p.level - 1), newSeed(), state.hard),
@@ -1050,6 +1098,7 @@
       hard = saved.hard === 0 || saved.hard === 2 ? saved.hard : 1;
     const keep = Number.isFinite(saved.seed);
     if (ZOOMS.includes(saved.zoom)) zoom = ZOOMS.indexOf(saved.zoom);
+    state.strict = saved.strict === true;
     open(
       clamp(saved.level | 0, 1, MAX) || 1,
       keep ? saved.seed : newSeed(),

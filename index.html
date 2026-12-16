@@ -34,7 +34,7 @@
             <dd id="par">0</dd>
           </div>
           <div>
-            <dt>To go</dt>
+            <dt id="togolabel">To go</dt>
             <dd id="togo">0</dd>
           </div>
           <div class="key">
@@ -66,6 +66,9 @@
             <button type="button" class="mode" data-hard="1">Medium</button>
             <button type="button" class="mode" data-hard="2">Hard</button>
           </div>
+          <button type="button" class="toggle" id="strict" aria-pressed="false">
+            Par mode
+          </button>
           <button
             type="button"
             class="round"
@@ -160,6 +163,10 @@
         <p>
           Par is the fewest moves possible. To go counts what is left; &le;
           means there may be a shorter way. Every board can be solved.
+        </p>
+        <p>
+          Par mode gives you exactly par moves, with no undo and no hints. The
+          board fails as soon as par is out of reach.
         </p>
         <p>
           Keys: arrows move a booking, Shift with up or down jumps a room, Esc
