@@ -12,7 +12,7 @@
     kinds = [...document.querySelectorAll(".kind")];
   const coarse = matchMedia("(pointer: coarse)");
   const STORAGE_KEY = "bunkmates";
-  const VERSION = 21;
+  const VERSION = 22;
   const MAX = E.LEVELS.length;
   const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const MONTHS = [
@@ -43,7 +43,7 @@
     won: false,
     lost: false,
     hard: 1,
-    kind: 1,
+    kind: 2,
     strict: false,
   };
   let geo = null,
@@ -880,7 +880,7 @@
   function setDown() {
     const { seg, next, toRow, toOff, row, off } = drag;
     if (toRow === row && toOff === off) return letGo();
-    if (!next) return say("Those nights are already taken in that bed.");
+    if (!next) return;
     drop({ type: "pointerup", pointerId: null });
     if (!state.won && !state.lost) spot(seg);
   }
@@ -999,8 +999,7 @@
     if (up && d.next) commit(d.next, d.seg);
     else {
       paint();
-      if (up && tried) say("Those nights are already taken in that bed.");
-      else if (up) spot(d.seg);
+      if (up && !tried) spot(d.seg);
     }
   };
   chart.addEventListener("pointerup", drop);
