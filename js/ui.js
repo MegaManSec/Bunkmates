@@ -11,7 +11,7 @@
   const modes = [...document.querySelectorAll(".mode")];
   const coarse = matchMedia("(pointer: coarse)");
   const STORAGE_KEY = "bunkmates";
-  const VERSION = 17;
+  const VERSION = 18;
   const MAX = E.LEVELS.length;
   const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const MONTHS = [
@@ -223,8 +223,8 @@
     months[months.length - 1].el.classList.add("end");
     cap = mk("cap", dates);
     p.rooms.forEach((room, i) => {
-      const el = mk(room.beds > 1 ? "room" : "room flat", gutter);
-      el.innerHTML = `<b>${names[i]}</b><span>${room.beds} beds</span><i></i>`;
+      const el = mk("room", gutter);
+      el.innerHTML = `<b>${names[i]}</b>`;
       roomEls.push(el);
     });
     for (let r = 0; r < p.R; r++) {
@@ -440,19 +440,6 @@
       );
     }
     if (only) return;
-    const left = new Array(p.rooms.length).fill(0);
-    for (const g of p.groups) {
-      if (!info.ok[g.id])
-        for (const i of new Set(g.segs.map((s) => p.rowRoom[st.rows[s]])))
-          left[i]++;
-    }
-    roomEls.forEach((el, i) => {
-      el.lastChild.textContent = !left[i]
-        ? ""
-        : p.rooms[i].beds > 1
-          ? `${left[i]} to sort`
-          : left[i];
-    });
     const found = info.solved || state.strict ? null : routeNow();
     $("togolabel").textContent = state.strict ? "Left" : "To go";
     $("togo").textContent = state.strict

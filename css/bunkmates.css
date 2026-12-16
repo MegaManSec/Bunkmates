@@ -381,42 +381,9 @@ button {
   letter-spacing: 0.11em;
   text-transform: uppercase;
 }
-.room span {
-  font-size: calc(11.5px * var(--side));
-  line-height: 1;
-  color: var(--ink-soft);
-}
-.room i {
-  font: 600 calc(11.5px * var(--side)) / 1 var(--body);
-}
-.room i:empty {
-  display: none;
-}
-.room.flat {
-  flex-direction: row;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 6px;
-}
-.room.flat span {
-  display: none;
-}
-.room.flat i {
-  min-width: 14px;
-  padding: calc(2px * var(--side)) 4px;
-  border-radius: 7px;
-  background: var(--ink);
-  color: var(--paper-hi);
-  font-size: calc(9.5px * var(--side));
-  text-align: center;
-}
 .chart.slim .room b {
   font-size: calc(9.5px * var(--side));
   letter-spacing: 0.06em;
-}
-.chart.slim .room span,
-.chart.slim .room i {
-  font-size: calc(10.5px * var(--side));
 }
 .chart.slim .bed {
   padding-right: 5px;
