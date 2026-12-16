@@ -11,7 +11,7 @@
   const modes = [...document.querySelectorAll(".mode")];
   const coarse = matchMedia("(pointer: coarse)");
   const STORAGE_KEY = "bunkmates";
-  const VERSION = 16;
+  const VERSION = 17;
   const MAX = E.LEVELS.length;
   const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const MONTHS = [
@@ -471,7 +471,7 @@
       $(id).textContent = n;
       $(id).closest(".key").classList.toggle("zero", !n);
     }
-    $("undo").disabled = state.strict || !state.history.length;
+    $("undo").disabled = (state.strict && !state.lost) || !state.history.length;
     $("restart").disabled = !state.history.length && !state.moves;
     $("hint").disabled = state.won || state.lost || state.strict;
     $("strict").setAttribute("aria-pressed", String(state.strict));
@@ -594,6 +594,7 @@
     $("won-title").textContent = title;
     $("won-text").textContent = text;
     $("won-next").textContent = action;
+    $("won-undo").hidden = !state.lost;
     wonTimer = setTimeout(() => wonBox.showModal(), 700);
   }
   function win(show) {
@@ -732,7 +733,7 @@
     save();
   }
   function undo() {
-    if (state.strict || !state.history.length || drag) return;
+    if ((state.strict && !state.lost) || !state.history.length || drag) return;
     const history = state.history.slice(),
       last = history.pop(),
       st = E.place(state.p, state.st, last.seg, last.row, last.off);
@@ -1029,6 +1030,7 @@
   $("won-next").addEventListener("click", () =>
     state.lost ? restart() : advance(),
   );
+  $("won-undo").addEventListener("click", undo);
   $("won-close").addEventListener("click", closeWon);
   $("prev").addEventListener("click", () =>
     open(Math.max(1, state.p.level - 1), newSeed(), state.hard),
