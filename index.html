@@ -3,18 +3,82 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Bunkmates</title>
+    <title>Bunkmates: Hostel Booking Puzzle Game</title>
     <meta
       name="description"
-      content="A puzzle game on a hostel booking chart. Move bookings into free beds until every group shares a room and nobody changes bed mid-stay."
+      content="A free puzzle game on a hostel booking chart. Move bookings into free beds until every group shares a room and nobody changes bed mid-stay."
     />
+    <meta name="author" content="Joshua Rogers" />
+    <meta name="theme-color" content="#f6f3ec" />
+    <link rel="canonical" href="https://megamansec.github.io/Bunkmates/" />
+
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Bunkmates" />
+    <meta property="og:title" content="Bunkmates: Hostel Booking Puzzle Game" />
+    <meta
+      property="og:description"
+      content="A free puzzle game on a hostel booking chart. Move bookings into free beds until every group shares a room and nobody changes bed mid-stay."
+    />
+    <meta property="og:url" content="https://megamansec.github.io/Bunkmates/" />
+    <meta
+      property="og:image"
+      content="https://megamansec.github.io/Bunkmates/social-card.png"
+    />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="A hostel booking chart: most bookings are green, a few are red or striped"
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content="@MegaManSec" />
+    <meta name="twitter:creator" content="@MegaManSec" />
+
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@type": ["VideoGame", "WebApplication"],
+        "name": "Bunkmates",
+        "url": "https://megamansec.github.io/Bunkmates/",
+        "description": "A free puzzle game on a hostel booking chart. Move bookings into free beds until every group shares a room and nobody changes bed mid-stay.",
+        "image": "https://megamansec.github.io/Bunkmates/social-card.png",
+        "genre": "Puzzle",
+        "applicationCategory": "GameApplication",
+        "operatingSystem": "Any",
+        "gamePlatform": "Web browser",
+        "playMode": "https://schema.org/SinglePlayer",
+        "inLanguage": "en",
+        "isAccessibleForFree": true,
+        "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
+        "license": "https://www.gnu.org/licenses/gpl-3.0.html",
+        "sameAs": "https://github.com/MegaManSec/Bunkmates",
+        "author": {
+          "@type": "Person",
+          "@id": "https://joshua.hu/#person",
+          "name": "Joshua Rogers",
+          "url": "https://joshua.hu/"
+        }
+      }
+    </script>
+
     <link rel="icon" href="favicon.ico" sizes="32x32" />
     <link rel="icon" href="favicon.svg" type="image/svg+xml" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+    <link rel="manifest" href="site.webmanifest" />
+
     <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Instrument+Sans:wght@400..600&display=swap"
+      rel="preload"
+      href="fonts/bricolage-grotesque.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="fonts/instrument-sans.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
     />
     <link rel="stylesheet" href="css/bunkmates.css" />
     <script src="js/engine.js" defer></script>
@@ -290,6 +354,19 @@
         >
           Close
         </button>
+        <p class="credit">
+          Made by
+          <a href="https://joshua.hu/" target="_blank" rel="noopener"
+            >Joshua Rogers</a
+          >
+          &middot;
+          <a
+            href="https://github.com/MegaManSec/Bunkmates"
+            target="_blank"
+            rel="noopener"
+            >Source</a
+          >
+        </p>
       </div>
 
       <dialog class="panel result" id="intro" aria-labelledby="intro-title">
