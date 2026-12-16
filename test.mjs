@@ -109,7 +109,7 @@ function randomWalk(p, st, steps, tag, farShare = 0.35) {
   return st;
 }
 
-const WHOLE = [14, 14, 14, 12, 12, 10, 10, 8, 8, 8, 6, 6, 1, 1];
+const WHOLE = [14, 8, 14, 8, 1, 6, 10, 12, 14, 8, 1, 6, 10, 12];
 check(
   E.config(E.LEVELS.length).rooms.join() === WHOLE.join(),
   "the last level is not the whole hostel",
