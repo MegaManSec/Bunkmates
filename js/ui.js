@@ -11,7 +11,7 @@
   const modes = [...document.querySelectorAll(".mode")];
   const coarse = matchMedia("(pointer: coarse)");
   const STORAGE_KEY = "bunkmates";
-  const VERSION = 2;
+  const VERSION = 3;
   const MAX = E.LEVELS.length;
   const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const MONTHS = [
@@ -29,6 +29,7 @@
     "Dec",
   ];
   const HEAD = 44;
+  const HOVER_DELAY = 1500;
 
   const state = {
     p: null,
@@ -65,7 +66,8 @@
     spotted = null;
   let width = 0,
     known = null,
-    wonTimer = 0;
+    wonTimer = 0,
+    hoverTimer = 0;
 
   const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
   const bedOf = (r) => r - state.p.rooms[state.p.rowRoom[r]].start + 1;
@@ -514,7 +516,8 @@
     }
     return text;
   }
-  function spot(s) {
+  function spot(s, marked = true) {
+    clearTimeout(hoverTimer);
     spotted = s;
     const p = state.p,
       a = p.segStart[s],
@@ -525,9 +528,9 @@
     const y = held ? geo.rowY[drag.row] + drag.dy : geo.rowY[row];
     cap.style.left = band.style.left = leftOf(a) + "px";
     cap.style.width = band.style.width = (b - a) * geo.cw + 1 + "px";
-    cap.classList.add("on");
-    band.classList.toggle("on", !!held || off !== 0);
-    veil(held || wrongAt(s, row) ? s : null);
+    cap.classList.toggle("on", marked);
+    band.classList.toggle("on", marked && (!!held || off !== 0));
+    veil(marked && (held || wrongAt(s, row)) ? s : null);
     tag.textContent = describe(s, off, row, held);
     const half = tag.offsetWidth / 2 + 4,
       sx = board.scrollLeft,
@@ -542,6 +545,7 @@
     tag.classList.add("on");
   }
   function unspot() {
+    clearTimeout(hoverTimer);
     if (spotted === null) return;
     spotted = null;
     veil(null);
@@ -556,14 +560,14 @@
   function tipFor(info) {
     const p = state.p;
     if (info.parked)
-      return "Striped bookings are parked, off their dates or in a size of room they did not book. Point at one to see where it belongs.";
+      return "Striped bookings are parked, off their dates or in a size of room they did not book. Click one to see where it belongs.";
     if (p.level === 1)
       return "Red bookings are groups split across rooms. Drag one to a free bed in the room where the rest of its group is.";
     if (p.level === 2)
       return "Stuck? Park a booking for a moment, on other dates or in another size of room, then bring it back. It only counts on its own dates in the size of room it booked.";
     if (p.cuts.length && p.level <= 4)
       return "A dotted line joins one guest who is booked into two beds. Put both parts in the same bed.";
-    return "Red bookings still need sorting. Point at one to see where the rest of its group is.";
+    return "Red bookings still need sorting. Click one to see where the rest of its group is.";
   }
   function win(announce) {
     state.won = true;
@@ -851,7 +855,13 @@
     track();
   });
   const drop = (e) => {
-    if (pending && e.pointerId === pending.id) settle();
+    const up = e.type === "pointerup";
+    if (pending && e.pointerId === pending.id) {
+      const b = pending.b;
+      settle();
+      if (up) spot(+b.dataset.seg);
+      return;
+    }
     if (!drag || e.pointerId !== drag.id) return;
     const d = drag,
       tried = d.toRow !== d.row || d.toOff !== d.off;
@@ -861,11 +871,11 @@
     d.el.style.transform = "";
     ghost.classList.remove("on");
     unspot();
-    if (e.type === "pointerup" && d.next) commit(d.next, d.seg);
+    if (up && d.next) commit(d.next, d.seg);
     else {
       paint();
-      if (e.type === "pointerup" && tried)
-        say("Those nights are already taken in that bed.");
+      if (up && tried) say("Those nights are already taken in that bed.");
+      else if (up) spot(d.seg);
     }
   };
   chart.addEventListener("pointerup", drop);
@@ -887,12 +897,23 @@
     },
     { passive: true },
   );
+  const barOf = (node) =>
+    node instanceof Element ? node.closest(".bar") : null;
   chart.addEventListener("pointerover", (e) => {
-    const b = e.target.closest(".bar");
-    if (b && !drag && e.pointerType === "mouse") spot(+b.dataset.seg);
+    const b = barOf(e.target);
+    if (!b || b === barOf(e.relatedTarget) || drag || e.pointerType !== "mouse")
+      return;
+    clearTimeout(hoverTimer);
+    hoverTimer = setTimeout(() => {
+      if (b.isConnected && !drag) spot(+b.dataset.seg, false);
+    }, HOVER_DELAY);
   });
   chart.addEventListener("pointerout", (e) => {
-    if (e.target.closest(".bar") && !drag) unspot();
+    const b = barOf(e.target);
+    if (b && b !== barOf(e.relatedTarget) && !drag) unspot();
+  });
+  document.addEventListener("pointerdown", (e) => {
+    if (!drag && !barOf(e.target)) unspot();
   });
   chart.addEventListener("focusin", (e) => {
     const b = e.target.closest(".bar");

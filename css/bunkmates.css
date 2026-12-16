@@ -6,10 +6,11 @@
   --line: rgba(39, 35, 29, 0.17);
   --rule: rgba(39, 35, 29, 0.42);
   --cell: rgba(39, 35, 29, 0.28);
-  --good: oklch(0.79 0.05 135);
-  --good-ink: oklch(0.31 0.045 135);
+  --good: #b5deb5;
+  --good-ink: #18361a;
   --bad: #d92818;
   --bad-ink: #8f1a10;
+  --bad-soft: #e3bfb3;
   --display:
     "Bricolage Grotesque", "Arial Narrow", "Helvetica Neue", Arial, sans-serif;
   --body: "Instrument Sans", "Helvetica Neue", Helvetica, Arial, sans-serif;
@@ -324,8 +325,8 @@ button {
   border-right: 1px solid var(--cell);
 }
 .cap {
-  bottom: 0;
-  height: 3px;
+  bottom: -2px;
+  height: 2px;
   background: var(--ink);
   opacity: 0;
   transition: opacity 0.12s;
@@ -527,8 +528,8 @@ button {
 .bar.away .fill {
   background: repeating-linear-gradient(
     135deg,
-    color-mix(in oklab, var(--bad) 12%, var(--paper-hi)) 0 4px,
-    color-mix(in oklab, var(--bad) 44%, var(--paper-hi)) 4px 7px
+    color-mix(in oklab, var(--bad-soft) 30%, var(--paper-hi)) 0 4px,
+    var(--bad-soft) 4px 7px
   );
 }
 .bar.dragging {
@@ -748,8 +749,8 @@ button {
 .chip.away i {
   background: repeating-linear-gradient(
     135deg,
-    color-mix(in oklab, var(--bad) 12%, var(--paper-hi)) 0 4px,
-    color-mix(in oklab, var(--bad) 44%, var(--paper-hi)) 4px 6px
+    color-mix(in oklab, var(--bad-soft) 30%, var(--paper-hi)) 0 4px,
+    var(--bad-soft) 4px 6px
   );
 }
 
