@@ -11,7 +11,7 @@
   const modes = [...document.querySelectorAll(".mode")];
   const coarse = matchMedia("(pointer: coarse)");
   const STORAGE_KEY = "bunkmates";
-  const VERSION = 13;
+  const VERSION = 14;
   const MAX = E.LEVELS.length;
   const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const MONTHS = [
@@ -205,7 +205,7 @@
         we = wd === 0 || wd === 6;
       if (we) cols.push({ el: mk(wd ? "col sat" : "col sun"), c });
       posts.push(mk("post"));
-      const d = mk("day" + (we ? " we" : ""), dates);
+      const d = mk(wd ? "day" : "day sun", dates);
       d.innerHTML = `<span>${WD[wd]}</span><b>${date.getUTCDate()}</b>`;
       d.dataset.wd = WD[wd];
       days.push(d);

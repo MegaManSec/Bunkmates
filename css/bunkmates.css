@@ -311,9 +311,9 @@ button {
   font: 700 10pt/1.15 var(--chart);
   font-variant-numeric: tabular-nums;
 }
-.day.we,
-.day.we b {
-  color: var(--ink-soft);
+.day.sun,
+.day.sun b {
+  color: #ff6347;
 }
 .dates.tight .day {
   font-size: 7.5pt;
