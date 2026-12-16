@@ -121,6 +121,11 @@ h1 {
   flex-wrap: wrap;
   gap: 6px 12px;
 }
+.steps {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
 .level-no {
   display: flex;
   align-items: baseline;
@@ -189,7 +194,8 @@ button {
   border: 1px solid var(--ink);
   border-radius: 999px;
 }
-.mode {
+.mode,
+.kind {
   padding: 4px 11px;
   border: 0;
   border-radius: 999px;
@@ -212,6 +218,7 @@ button {
     color 0.15s;
 }
 .mode[aria-pressed="true"],
+.kind[aria-pressed="true"],
 .toggle[aria-pressed="true"] {
   background: var(--ink);
   color: var(--paper-hi);

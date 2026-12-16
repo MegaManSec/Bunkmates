@@ -266,6 +266,112 @@ for (const hard of [0, 1, 2])
     );
   }
 
+console.log(
+  "\nkind     mode level arrivals pieces  par(avg/min/max) proven  gen ms(avg/max)",
+);
+for (const kind of [1, 2])
+  for (const hard of [0, 1, 2])
+    for (let level = 1; level <= E.LEVELS.length; level++) {
+      let n = 0,
+        guests = 0,
+        pieces = 0,
+        parSum = 0,
+        parMin = 999,
+        parMax = 0,
+        proven = 0,
+        ms = 0,
+        msMax = 0;
+      for (let i = 0; i < BOARDS; i++) {
+        const seed = level * 100003 + i * 7919 + hard,
+          tag = `${["", "arrivals", "mixed"][kind]} ${["easy", "medium", "hard"][hard]} L${level} seed ${seed}`;
+        const t0 = performance.now();
+        const p = E.generate(level, seed, hard, kind);
+        const dt = performance.now() - t0;
+        ms += dt;
+        msMax = Math.max(msMax, dt);
+        check(!!p && !!p.arrivals, `${tag}: no board`);
+        if (!p || !p.arrivals) continue;
+        const st = E.begin(p),
+          info = E.status(p, st),
+          waiting = new Set(p.arrivals),
+          count = p.arrivals.reduce((x, g) => x + p.groups[g].size, 0);
+        check(E.valid(p, st), `${tag}: start breaks the chart`);
+        check(!info.solved, `${tag}: starts already sorted`);
+        check(
+          info.parked === count &&
+            p.arrivals.every((g) =>
+              p.groups[g].segs.every(
+                (x) => st.off[x] || p.rowType[st.rows[x]] !== p.segType[x],
+              ),
+            ),
+          `${tag}: an arrival is not waiting off the chart`,
+        );
+        const split = p.groups.filter(
+          (g) => !waiting.has(g.id) && !info.ok[g.id],
+        ).length;
+        check(
+          kind === 1 ? !split : split > 0,
+          `${tag}: wrong kind of start for the rest of the chart`,
+        );
+        const end = E.replay(p, st, p.proof);
+        check(
+          !!end && E.status(p, end).solved && sorted(p, end),
+          `${tag}: stored solution does not solve it`,
+        );
+        check(
+          p.proof.length === p.par && p.par > count,
+          `${tag}: the arrivals fit without moving anyone`,
+        );
+        const first = E.solve(p, st);
+        check(
+          !!first &&
+            first.floor <= p.par &&
+            (!p.proven ||
+              (first.path.length === p.par && first.floor === p.par)),
+          `${tag}: solving from the start disagrees with par`,
+        );
+        const again = E.generate(level, seed, hard, kind);
+        check(
+          again.initial.join() === p.initial.join() &&
+            again.initialOff.join() === p.initialOff.join(),
+          `${tag}: same seed gave a different board`,
+        );
+        let cur = st;
+        for (let k = 0; k < 2; k++) {
+          cur = randomWalk(p, cur, 3, tag);
+          const found = E.solve(p, cur),
+            done = found && E.replay(p, cur, found.path);
+          check(
+            !!done && E.status(p, done).solved,
+            `${tag}: no route after random moves`,
+          );
+          if (found)
+            check(
+              found.floor <= found.path.length &&
+                (!found.proven || found.floor === found.path.length),
+              `${tag}: lower bound above the route found`,
+            );
+        }
+        n++;
+        guests += p.arrivals.length;
+        pieces += count;
+        if (p.proven) proven++;
+        parSum += p.par;
+        parMin = Math.min(parMin, p.par);
+        parMax = Math.max(parMax, p.par);
+      }
+      console.log(
+        ["", "arrivals", "mixed   "][kind],
+        ["easy", "med ", "hard"][hard],
+        String(level).padStart(5),
+        (guests / n).toFixed(1).padStart(8),
+        (pieces / n).toFixed(1).padStart(6),
+        `${(parSum / n).toFixed(1)} / ${parMin} / ${parMax}`.padStart(17),
+        `${proven}/${n}`.padStart(6),
+        `${(ms / BOARDS).toFixed(0)} / ${msMax.toFixed(0)}`.padStart(16),
+      );
+    }
+
 const TINY = Number(process.argv[3] || 90);
 const shapes = [
   { rooms: [3, 3, 2, 2], nights: 6 },
@@ -278,7 +384,7 @@ const shapes = [
 let tiny = 0,
   tinyProven = 0,
   deep = 0;
-for (let i = 0; i < TINY; i++) {
+for (let i = 0; i < TINY * 2; i++) {
   const p = E.forge(
     {
       ...shapes[i % shapes.length],
@@ -287,6 +393,9 @@ for (let i = 0; i < TINY; i++) {
       base: [0.1, 0.2, 0.3][i % 3],
       rise: 0.2,
       salt: i % 3,
+      arrive: i < TINY ? 0 : 1 + (i % 2),
+      arrivals: 1,
+      depth: 1 + (i % 2),
     },
     1000 + i,
     4,

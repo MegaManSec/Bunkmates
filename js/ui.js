@@ -8,10 +8,11 @@
     dates = $("dates"),
     msg = $("msg"),
     wonBox = $("won");
-  const modes = [...document.querySelectorAll(".mode")];
+  const modes = [...document.querySelectorAll(".mode")],
+    kinds = [...document.querySelectorAll(".kind")];
   const coarse = matchMedia("(pointer: coarse)");
   const STORAGE_KEY = "bunkmates";
-  const VERSION = 18;
+  const VERSION = 19;
   const MAX = E.LEVELS.length;
   const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const MONTHS = [
@@ -42,6 +43,7 @@
     won: false,
     lost: false,
     hard: 1,
+    kind: 1,
     strict: false,
   };
   let geo = null,
@@ -121,6 +123,7 @@
       level: state.p.level,
       seed: state.p.seed,
       hard: state.hard,
+      kind: state.kind,
       strict: state.strict,
       zoom: ZOOMS[zoom],
       at: pack(state.st),
@@ -130,7 +133,7 @@
   }
 
   function open(level, seed, hard, restore) {
-    const p = E.generate(level, seed, hard);
+    const p = E.generate(level, seed, hard, state.kind);
     Object.assign(state, {
       p,
       st: E.begin(p),
@@ -267,6 +270,9 @@
     $("advance").textContent = p.level >= MAX ? "Another hostel" : "Next level";
     modes.forEach((m) =>
       m.setAttribute("aria-pressed", String(+m.dataset.hard === state.hard)),
+    );
+    kinds.forEach((k) =>
+      k.setAttribute("aria-pressed", String(+k.dataset.kind === state.kind)),
     );
   }
 
@@ -1029,6 +1035,13 @@
         open(state.p.level, newSeed(), +m.dataset.hard);
     }),
   );
+  kinds.forEach((k) =>
+    k.addEventListener("click", () => {
+      if (+k.dataset.kind === state.kind) return;
+      state.kind = +k.dataset.kind;
+      open(state.p.level, newSeed(), state.hard);
+    }),
+  );
 
   function redraw() {
     const was = geo;
@@ -1088,6 +1101,7 @@
     const keep = Number.isFinite(saved.seed);
     if (ZOOMS.includes(saved.zoom)) zoom = ZOOMS.indexOf(saved.zoom);
     state.strict = saved.strict === true;
+    if ([0, 1, 2].includes(saved.kind)) state.kind = saved.kind;
     open(
       clamp(saved.level | 0, 1, MAX) || 1,
       keep ? saved.seed : newSeed(),

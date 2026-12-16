@@ -41,10 +41,14 @@ const Engine = (() => {
   const SIZE_W = [5, 4, 3, 2.5, 1.5, 1, 0.6, 0.4];
   const LEN_W = [2, 4, 4, 3, 2, 1];
   const FLOAT = 99;
+  const BULK = [2, 0, 0, 0.3, 0.8, 1.2, 1.6, 2];
 
   function config(level, hard = 1) {
+    const lv = LEVELS[Math.max(1, Math.min(level, LEVELS.length)) - 1];
     return {
-      ...LEVELS[Math.max(1, Math.min(level, LEVELS.length)) - 1],
+      ...lv,
+      arrivals: Math.max(1, Math.min(6, Math.round(lv.shuffle / 7))),
+      depth: lv.shuffle < 8 ? 1 : 2,
       nights: NIGHTS,
       ...DENSITY[hard],
     };
@@ -240,7 +244,10 @@ const Engine = (() => {
     };
   }
 
-  const begin = (p) => ({ rows: p.initial.slice(), off: new Int8Array(p.S) });
+  const begin = (p) => ({
+    rows: p.initial.slice(),
+    off: p.initialOff ? p.initialOff.slice() : new Int8Array(p.S),
+  });
   const copy = (st) => ({ rows: st.rows.slice(), off: st.off.slice() });
   function same(a, b) {
     for (let i = 0; i < a.rows.length; i++)
@@ -1181,6 +1188,195 @@ const Engine = (() => {
     p.initial = st.rows;
     return back.reverse();
   }
+  function arrive(p, cfg, rand) {
+    const D = p.D,
+      st = { rows: (p.initial || p.solution).slice(), off: new Int8Array(p.S) },
+      o = occ(p, st),
+      info = status(p, st),
+      held = new Uint8Array(p.R * D),
+      guest = new Uint8Array(p.groups.length),
+      walk = [],
+      guests = [];
+    const typeOf = (g) => p.segType[g.segs[0]],
+      lo = (g) => p.segStart[g.segs[0]],
+      hi = (g) => p.segEnd[g.segs[0]];
+    const clear = (r, from, to) => {
+      for (let t = from; t < to; t++)
+        if (o[r * D + t] >= 0 || held[r * D + t]) return false;
+      return true;
+    };
+    const depth = (g) => Math.min(cfg.depth || 1, g.size);
+    const spare = (g, deep = depth(g)) => {
+      let n = 0;
+      for (const i of p.roomsOf.get(typeOf(g))) {
+        const room = p.rooms[i];
+        let free = 0;
+        for (let r = room.start; r < room.start + room.beds; r++)
+          if (clear(r, lo(g), hi(g))) free++;
+        n += Math.max(0, free - g.size + deep);
+      }
+      return n;
+    };
+    const lift = (g, on) => {
+      for (const s of g.segs)
+        for (let t = p.segStart[s]; t < p.segEnd[s]; t++)
+          o[st.rows[s] * D + t] = on ? s : -1;
+    };
+    const pool = [];
+    for (const g of p.groups) {
+      if (
+        g.segs.length !== g.size ||
+        p.rowsOf.get(typeOf(g)).length < 2 ||
+        g.segs.some((s) => st.rows[s] !== p.solution[s])
+      )
+        continue;
+      lift(g, false);
+      pool.push({
+        g,
+        score: spare(g, 1) + BULK[g.size - 1] + rand() * 2.5,
+      });
+      lift(g, true);
+    }
+    pool.sort((x, y) => x.score - y.score);
+    const mark = (g, on) => {
+      for (const s of g.segs)
+        for (let t = p.segStart[s]; t < p.segEnd[s]; t++)
+          held[p.solution[s] * D + t] = on;
+    };
+    const park = (g) => {
+      const len = hi(g) - lo(g),
+        type = typeOf(g),
+        spots = [];
+      let best = null,
+        cost = Infinity;
+      for (const room of p.rooms) {
+        if (room.beds < g.size) continue;
+        const same = room.beds === type;
+        for (let from = 0; from + len <= D; from++) {
+          const d = from - lo(g);
+          if (same && !d) continue;
+          const c = (d ? 2 + 3 * Math.abs(d) : 0) + (same ? 1 : 0) + rand() / 2;
+          if (c >= cost) continue;
+          let run = 0;
+          for (let r = room.start; r < room.start + room.beds; r++) {
+            run = clear(r, from, from + len) ? run + 1 : 0;
+            if (run === g.size) {
+              best = { top: r - run + 1, off: d };
+              cost = c;
+              break;
+            }
+          }
+        }
+      }
+      for (let i = 0; i < g.segs.length; i++) {
+        const s = g.segs[i];
+        let spot = best && { row: best.top + i, off: best.off };
+        if (!spot) {
+          let least = Infinity;
+          for (let r = 0; r < p.R; r++) {
+            const same = p.rowType[r] === type;
+            for (let from = 0; from + len <= D; from++) {
+              const d = from - lo(g);
+              if ((same && !d) || !clear(r, from, from + len)) continue;
+              const c = (d ? 2 + 3 * Math.abs(d) : 0) + (same ? 1 : 0);
+              if (c < least) {
+                least = c;
+                spot = { row: r, off: d };
+              }
+            }
+          }
+        }
+        if (!spot) {
+          for (const q of spots)
+            for (let t = p.segStart[q.s]; t < p.segEnd[q.s]; t++)
+              o[q.row * D + q.off + t] = -1;
+          return null;
+        }
+        spots.push({ s, row: spot.row, off: spot.off });
+        for (let t = p.segStart[s]; t < p.segEnd[s]; t++)
+          o[spot.row * D + spot.off + t] = s;
+      }
+      return spots;
+    };
+    const near = (g, x) =>
+      typeOf(x) === typeOf(g) && lo(g) < hi(x) + 6 && lo(x) < hi(g) + 6;
+    const loose = p.groups.filter((g) => !info.ok[g.id]);
+    for (const strict of [true, false])
+      for (const { g } of pool) {
+        if (guests.length >= cfg.arrivals) break;
+        if (
+          guest[g.id] ||
+          guests.some((x) => near(g, x)) ||
+          (strict && loose.some((x) => near(g, x)))
+        )
+          continue;
+        lift(g, false);
+        mark(g, 1);
+        const spots = park(g);
+        if (!spots) {
+          mark(g, 0);
+          lift(g, true);
+          continue;
+        }
+        for (const q of spots) {
+          st.rows[q.s] = q.row;
+          st.off[q.s] = q.off;
+        }
+        guests.push(g);
+        guest[g.id] = 1;
+      }
+    if (!guests.length) return null;
+    for (const g of guests) mark(g, 0);
+    const total = (type) => {
+      let n = 0;
+      for (const g of guests) if (typeOf(g) === type) n += spare(g);
+      return n;
+    };
+    for (const type of new Set(guests.map(typeOf))) {
+      const mine = guests.filter((g) => typeOf(g) === type);
+      let left = total(type);
+      for (let step = 0; left > 0 && step < 10 * mine.length; step++) {
+        const list = [],
+          weights = [];
+        for (const s of p.segsOf.get(type)) {
+          const u = p.groups[p.segGroup[s]],
+            a = st.rows[s];
+          if (guest[u.id] || u.segs.length !== u.size) continue;
+          if (!mine.some((g) => p.segStart[s] < hi(g) && p.segEnd[s] > lo(g)))
+            continue;
+          for (const r of p.rowsOf.get(type)) {
+            if (
+              r === a ||
+              (u.size > 1 && p.rowRoom[r] !== p.rowRoom[a]) ||
+              !fits(p, o, s, r, p.segStart[s]) ||
+              !mine.some((g) => clear(r, lo(g), hi(g)))
+            )
+              continue;
+            shift(p, st, o, s, r, 0);
+            const next = total(type);
+            shift(p, st, o, s, a, 0);
+            if (next < left) {
+              list.push({ s, r, next });
+              weights.push(left - next);
+            }
+          }
+        }
+        if (!list.length) break;
+        const m = list[pick(rand, weights)];
+        walk.push({ seg: m.s, row: st.rows[m.s], off: 0 });
+        shift(p, st, o, m.s, m.r, 0);
+        left = m.next;
+      }
+    }
+    p.initial = st.rows;
+    p.initialOff = st.off;
+    p.arrivals = guests.map((g) => g.id);
+    p.want = guests.reduce((n, g) => n + g.size + 1, 0);
+    const path = walk.reverse();
+    for (const g of guests)
+      for (const s of g.segs) path.push({ seg: s, row: p.solution[s], off: 0 });
+    return path;
+  }
   function shorten(p, path) {
     const st = begin(p);
     let cur = path,
@@ -1201,16 +1397,22 @@ const Engine = (() => {
   }
 
   function build(cfg, level, seed, attempt, salt) {
-    const rand = mulberry32(mix(level * 4 + salt, seed, attempt));
+    const rand = mulberry32(
+      mix(level * 4 + salt + (cfg.arrive || 0) * 64, seed, attempt),
+    );
     const lay = layout(cfg, rand);
     const need = lay.R >= 30 ? 6 : lay.R >= 14 ? 4 : 2;
     if (lay.bookings.filter((b) => b.size > 1).length < need) return null;
     const p = assemble(level, seed, cfg, lay, rand);
-    const back = scramble(p, cfg, rand),
-      st = begin(p);
+    const mess = cfg.arrive === 1 ? [] : scramble(p, cfg, rand),
+      back = cfg.arrive ? arrive(p, cfg, rand) : mess;
+    if (!back) return null;
+    back.push(...(cfg.arrive ? mess : []));
+    const st = begin(p);
     if (
       status(p, st).solved ||
-      p.cuts.some(([x, y]) => p.initial[x] === p.initial[y])
+      (cfg.arrive !== 1 &&
+        p.cuts.some(([x, y]) => p.initial[x] === p.initial[y]))
     )
       return null;
 
@@ -1228,7 +1430,9 @@ const Engine = (() => {
     if (!works(proof) || (cfg.gentle && parks(p, proof))) return null;
     p.proof = proof;
     p.par = proof.length;
-    p.want = Math.max(2, Math.ceil(cfg.shuffle * 0.5));
+    if (cfg.arrive === 1)
+      p.extra = p.par - p.arrivals.reduce((n, i) => n + p.groups[i].size, 0);
+    else p.want = (p.want || 0) + Math.max(2, Math.ceil(cfg.shuffle * 0.5));
     p.hard = salt;
 
     return p;
@@ -1239,7 +1443,7 @@ const Engine = (() => {
     for (let attempt = 0; attempt < tries; attempt++) {
       const p = build(cfg, cfg.level || 0, seed, attempt, cfg.salt || 0);
       if (!p) continue;
-      const rank = (p.proven ? 1000 : 0) + p.par;
+      const rank = (p.proven ? 1000 : 0) + 30 * (p.extra || 0) + p.par;
       if (rank > top) {
         top = rank;
         best = p;
@@ -1248,8 +1452,21 @@ const Engine = (() => {
     }
     return best;
   }
-  const generate = (level, seed, hard = 1) =>
-    forge({ ...config(level, hard), level, salt: hard }, seed, 40);
+  function generate(level, seed, hard = 1, arrive = 0) {
+    const cfg = { ...config(level, hard), level, salt: hard };
+    if (arrive === 2) {
+      cfg.shuffle = Math.ceil(cfg.shuffle * 0.6);
+      cfg.arrivals = Math.ceil(cfg.arrivals / 2);
+    }
+    if (arrive) {
+      const deep = forge({ ...cfg, arrive }, seed, arrive === 2 ? 12 : 5);
+      if (deep && deep.proven) return deep;
+      const flat = forge({ ...cfg, arrive, depth: 1 }, seed, 5);
+      if (flat && (flat.proven || !deep)) return flat;
+      if (deep) return deep;
+    }
+    return forge({ ...config(level, hard), level, salt: hard }, seed, 40);
+  }
 
   return {
     LEVELS,

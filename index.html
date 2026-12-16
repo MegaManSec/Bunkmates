@@ -61,6 +61,13 @@
           <button type="button" class="btn quiet" id="whole">
             Whole hostel
           </button>
+          <div class="modes" role="group" aria-label="Kind of board">
+            <button type="button" class="kind" data-kind="1">
+              New bookings
+            </button>
+            <button type="button" class="kind" data-kind="0">Tidy up</button>
+            <button type="button" class="kind" data-kind="2">Mixed</button>
+          </div>
           <div class="modes" role="group" aria-label="Difficulty">
             <button type="button" class="mode" data-hard="0">Easy</button>
             <button type="button" class="mode" data-hard="1">Medium</button>
@@ -69,20 +76,27 @@
           <button type="button" class="toggle" id="strict" aria-pressed="false">
             Par mode
           </button>
-          <button
-            type="button"
-            class="round"
-            id="prev"
-            aria-label="Previous level"
-          >
-            &larr;
-          </button>
-          <div class="level-no">
-            <span>Level</span><strong id="level">1</strong>
+          <div class="steps">
+            <button
+              type="button"
+              class="round"
+              id="prev"
+              aria-label="Previous level"
+            >
+              &larr;
+            </button>
+            <div class="level-no">
+              <span>Level</span><strong id="level">1</strong>
+            </div>
+            <button
+              type="button"
+              class="round"
+              id="next"
+              aria-label="Next level"
+            >
+              &rarr;
+            </button>
           </div>
-          <button type="button" class="round" id="next" aria-label="Next level">
-            &rarr;
-          </button>
         </nav>
       </header>
 
@@ -148,6 +162,11 @@
         <p>
           To make space, park a booking on other dates or in another size of
           room. It is striped, and does not count, until it is back.
+        </p>
+        <p>
+          New bookings starts with a tidy chart and new arrivals waiting,
+          striped, off their dates or in the wrong size of room: fit them in.
+          Tidy up starts with groups split across rooms. Mixed has both.
         </p>
         <ul class="legend">
           <li>
