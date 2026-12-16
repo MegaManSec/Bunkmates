@@ -11,24 +11,24 @@ const Engine = (() => {
     );
 
   const LEVELS = [
-    { rooms: [12, 12, 8, 8], shuffle: 3, splits: 0, gentle: true },
-    { rooms: [12, 12, 8, 8, 1, 1], shuffle: 4, splits: 1 },
-    { rooms: [10, 10, 8, 8, 6, 6], shuffle: 6, splits: 1 },
-    { rooms: [12, 12, 8, 8, 8, 1, 1], shuffle: 8, splits: 2 },
-    { rooms: [14, 14, 10, 10, 6, 6], shuffle: 10, splits: 2 },
-    { rooms: [14, 14, 12, 12, 6, 6, 1, 1], shuffle: 12, splits: 2 },
-    { rooms: [14, 14, 12, 12, 8, 8, 6, 6], shuffle: 14, splits: 3 },
-    { rooms: [14, 14, 12, 12, 10, 10, 8, 8], shuffle: 17, splits: 3 },
-    { rooms: [14, 14, 14, 10, 10, 8, 8, 8, 6, 6], shuffle: 20, splits: 3 },
-    { rooms: [14, 14, 14, 12, 12, 10, 10, 8, 8, 8], shuffle: 23, splits: 4 },
+    { rooms: [12, 12, 8, 8], shuffle: 6, splits: 0, gentle: true },
+    { rooms: [12, 12, 8, 8, 1, 1], shuffle: 7, splits: 1 },
+    { rooms: [10, 10, 8, 8, 6, 6], shuffle: 10, splits: 1 },
+    { rooms: [12, 12, 8, 8, 8, 1, 1], shuffle: 11, splits: 2 },
+    { rooms: [14, 14, 10, 10, 6, 6], shuffle: 14, splits: 2 },
+    { rooms: [14, 14, 12, 12, 6, 6, 1, 1], shuffle: 19, splits: 2 },
+    { rooms: [14, 14, 12, 12, 8, 8, 6, 6], shuffle: 22, splits: 3 },
+    { rooms: [14, 14, 12, 12, 10, 10, 8, 8], shuffle: 25, splits: 3 },
+    { rooms: [14, 14, 14, 10, 10, 8, 8, 8, 6, 6], shuffle: 31, splits: 3 },
+    { rooms: [14, 14, 14, 12, 12, 10, 10, 8, 8, 8], shuffle: 35, splits: 4 },
     {
       rooms: [14, 14, 14, 12, 12, 10, 10, 8, 8, 8, 6, 6, 1, 1],
-      shuffle: 27,
+      shuffle: 39,
       splits: 4,
     },
     {
       rooms: [14, 14, 14, 12, 12, 10, 10, 8, 8, 8, 6, 6, 1, 1],
-      shuffle: 32,
+      shuffle: 48,
       splits: 5,
     },
   ];
@@ -1228,7 +1228,7 @@ const Engine = (() => {
     if (!works(proof) || (cfg.gentle && parks(p, proof))) return null;
     p.proof = proof;
     p.par = proof.length;
-    p.want = Math.max(2, Math.ceil(cfg.shuffle * 0.6));
+    p.want = Math.max(2, Math.ceil(cfg.shuffle * 0.5));
     p.hard = salt;
 
     return p;
