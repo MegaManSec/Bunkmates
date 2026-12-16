@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Bunkmates</title>
+    <meta
+      name="description"
+      content="A puzzle game on a hostel booking chart. Move bookings into free beds until every group shares a room and nobody changes bed mid-stay."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,400..800&family=Instrument+Sans:wght@400..600&display=swap"
+    />
+    <link rel="stylesheet" href="css/bunkmates.css" />
+    <script src="js/engine.js" defer></script>
+    <script src="js/ui.js" defer></script>
+  </head>
+  <body>
+    <main class="app">
+      <header class="top">
+        <h1>Bunkmates</h1>
+        <dl class="hud">
+          <div>
+            <dt>Moves</dt>
+            <dd id="moves">0</dd>
+          </div>
+          <div>
+            <dt id="parlabel">Par</dt>
+            <dd id="par">0</dd>
+          </div>
+          <div>
+            <dt>To go</dt>
+            <dd id="togo">0</dd>
+          </div>
+          <div class="key">
+            <dt>Groups apart</dt>
+            <dd>
+              <span class="chip todo"><i></i></span><span id="apart">0</span>
+            </dd>
+          </div>
+          <div class="key">
+            <dt>Bed changes</dt>
+            <dd>
+              <span class="chip todo"><i></i></span><span id="changes">0</span>
+            </dd>
+          </div>
+          <div class="key">
+            <dt>Parked</dt>
+            <dd>
+              <span class="chip away"><i></i></span><span id="parked">0</span>
+            </dd>
+          </div>
+        </dl>
+        <nav class="level" aria-label="Level and difficulty">
+          <span class="label" id="size"></span>
+          <button type="button" class="btn quiet" id="whole">
+            Whole hostel
+          </button>
+          <div class="modes" role="group" aria-label="Difficulty">
+            <button type="button" class="mode" data-hard="0">Easy</button>
+            <button type="button" class="mode" data-hard="1">Medium</button>
+            <button type="button" class="mode" data-hard="2">Hard</button>
+          </div>
+          <button
+            type="button"
+            class="round"
+            id="prev"
+            aria-label="Previous level"
+          >
+            &larr;
+          </button>
+          <div class="level-no">
+            <span>Level</span><strong id="level">1</strong>
+          </div>
+          <button type="button" class="round" id="next" aria-label="Next level">
+            &rarr;
+          </button>
+        </nav>
+      </header>
+
+      <section class="board" id="board" aria-label="Booking chart">
+        <div class="sheet" id="sheet">
+          <div class="dates" id="dates"></div>
+          <div class="chart still" id="chart"></div>
+        </div>
+      </section>
+
+      <div class="below">
+        <p class="msg" id="msg" aria-live="polite"></p>
+        <div class="actions">
+          <button type="button" class="btn" id="undo">Undo</button>
+          <button type="button" class="btn" id="restart">Restart</button>
+          <button type="button" class="btn" id="hint">Hint</button>
+          <button type="button" class="btn" id="fresh">New board</button>
+          <button type="button" class="btn primary" id="advance" hidden>
+            Next level
+          </button>
+          <button type="button" class="btn quiet" popovertarget="help">
+            How to play
+          </button>
+        </div>
+      </div>
+
+      <div class="panel" id="help" popover>
+        <h2>How to play</h2>
+        <p>
+          Drag a booking to any bed that is free on its nights. Nothing else
+          moves.
+        </p>
+        <p>
+          Sort the board: every group in one room, and nobody changing bed
+          mid-stay. Bookings with the same name are one group.
+        </p>
+        <p>
+          To make space, park a booking on other dates or in another size of
+          room. It is striped, and does not count, until it is back.
+        </p>
+        <ul class="legend">
+          <li>
+            <span class="chip"><i></i></span>Sorted
+          </li>
+          <li>
+            <span class="chip todo"><i></i></span>Still to fix
+          </li>
+          <li>
+            <span class="chip away"><i></i></span>Parked
+          </li>
+        </ul>
+        <p>
+          Par is the fewest moves possible. To go counts what is left; &le;
+          means there may be a shorter way. Every board can be solved.
+        </p>
+        <p>
+          Keys: arrows move a booking, Shift with up or down jumps a room, Z
+          undoes, H hints.
+        </p>
+        <button
+          type="button"
+          class="btn"
+          popovertarget="help"
+          popovertargetaction="hide"
+        >
+          Close
+        </button>
+      </div>
+
+      <dialog class="panel result" id="won" aria-labelledby="won-title">
+        <p class="label" id="won-level"></p>
+        <h2 id="won-title">All sorted</h2>
+        <p id="won-text"></p>
+        <div class="actions">
+          <button type="button" class="btn primary" id="won-next">
+            Next level
+          </button>
+          <button type="button" class="btn" id="won-close">
+            See the board
+          </button>
+        </div>
+      </dialog>
+    </main>
+  </body>
+</html>
