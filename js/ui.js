@@ -479,12 +479,14 @@
     );
   }
 
-  function describe(s, off, row) {
+  function describe(s, off, row, held) {
     const p = state.p,
       g = p.groups[p.segGroup[s]],
       n = Math.abs(off),
       far = wrongAt(s, row);
-    let text = `${g.name}${g.size > 1 ? " \u00d7" + g.size : ""} \u00b7 ${dayLabel(p.segStart[s])} \u2192 ${dayLabel(p.segEnd[s])}`;
+    let text = `${dayLabel(p.segStart[s])} \u2192 ${dayLabel(p.segEnd[s])}`;
+    if (!held)
+      text = `${g.name}${g.size > 1 ? " \u00d7" + g.size : ""} \u00b7 ${text}`;
     if (off)
       text += ` \u00b7 ${n} ${n === 1 ? "day" : "days"} ${off > 0 ? "late" : "early"}`;
     if (far) text += ` \u00b7 booked ${withArticle(p.segType[s])}`;
@@ -520,7 +522,7 @@
     cap.classList.add("on");
     band.classList.toggle("on", !!held || off !== 0);
     veil(held || wrongAt(s, row) ? s : null);
-    tag.textContent = describe(s, off, row);
+    tag.textContent = describe(s, off, row, held);
     const half = tag.offsetWidth / 2 + 4,
       sx = board.scrollLeft,
       lo = sx + (width > 640 ? geo.labelW : 0) + half;
